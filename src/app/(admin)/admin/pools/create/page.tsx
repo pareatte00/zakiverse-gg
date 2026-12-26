@@ -426,6 +426,8 @@ export default function CreatePoolPage() {
               setRotationType(v)
 
               if (v === "none") setRotationOrderMode("auto")
+              // 0 is Sunday; months start at 1
+              if (v === "monthly" && rotationDay === 0) setRotationDay(1)
             }}
           />
 

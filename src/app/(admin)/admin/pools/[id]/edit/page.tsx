@@ -152,7 +152,7 @@ export default function EditPoolPage() {
     setOpenAt(p.open_at ? new Date(p.open_at) : undefined)
     setCloseAt(p.close_at ? new Date(p.close_at) : undefined)
     setRotationType(p.rotation_type)
-    setRotationDay(p.rotation_day ?? undefined)
+    setRotationDay(p.rotation_type === "monthly" && p.rotation_day === 0 ? 1 : p.rotation_day ?? undefined)
     setRotationInterval(p.rotation_interval)
     setRotationOrderMode(p.rotation_order_mode)
     setPreviewDays(p.preview_days)
@@ -492,6 +492,8 @@ export default function EditPoolPage() {
               setRotationType(v)
 
               if (v === "none") setRotationOrderMode("auto")
+              // 0 is Sunday; months start at 1
+              if (v === "monthly" && rotationDay === 0) setRotationDay(1)
             }}
           />
 
