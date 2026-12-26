@@ -17,6 +17,7 @@ import type { CardTagPayload } from "@/lib/api/db/api.card-tag"
 import { cardTagFindAll } from "@/lib/api/db/api.card-tag"
 import type { AddPackCardsRequestItem, PackConfig, PackPayload } from "@/lib/api/db/api.pack"
 import { packAddCards, packFindOneById, packRemoveCards, packUpdateOneById } from "@/lib/api/db/api.pack"
+import { saveError } from "@/lib/api/db/save-error"
 import { RARITIES, RARITY_COLORS } from "@/lib/const/const.rarity"
 import { Admin } from "@/lib/const/const.url"
 import { cn } from "@/lib/utils"
@@ -290,7 +291,7 @@ export default function EditPackPage() {
     if (Object.keys(pity).length > 0) config.pity = pity
 
     // Update pack details
-    const { status } = await packUpdateOneById(params.id, {
+    const { response, status } = await packUpdateOneById(params.id, {
       name:           name.trim(),
       code:           code.trim() || undefined,
       description:    description.trim() || undefined,
@@ -302,7 +303,7 @@ export default function EditPackPage() {
 
     if (status >= 400) {
       setSaving(false)
-      toast.error("Failed to update pack")
+      toast.error(saveError(response, "Failed to update pack"))
 
       return
     }

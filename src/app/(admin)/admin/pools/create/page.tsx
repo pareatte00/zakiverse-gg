@@ -16,6 +16,7 @@ import type { PackPayload } from "@/lib/api/db/api.pack"
 import { packAdminFindAll } from "@/lib/api/db/api.pack"
 import type { BannerType, RotationOrderMode, RotationType } from "@/lib/api/db/api.pack-pool"
 import { packPoolAssignPacks, packPoolCreateOne, packPoolSortRotation } from "@/lib/api/db/api.pack-pool"
+import { saveError } from "@/lib/api/db/save-error"
 import { Admin } from "@/lib/const/const.url"
 import { cn } from "@/lib/utils"
 import { format } from "date-fns"
@@ -171,7 +172,7 @@ export default function CreatePoolPage() {
 
     if (status >= 400 || !response?.payload) {
       setSaving(false)
-      toast.error("Failed to create pool")
+      toast.error(saveError(response, "Failed to create pool"))
 
       return
     }

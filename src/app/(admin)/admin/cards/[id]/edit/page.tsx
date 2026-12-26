@@ -7,6 +7,7 @@ import { GameButton } from "@/components/game/game-button"
 import { GameCard, type Rarity } from "@/components/game/game-card"
 import type { CardPayload } from "@/lib/api/db/api.card"
 import { cardFindOneById, cardUpdateOneById } from "@/lib/api/db/api.card"
+import { saveError } from "@/lib/api/db/save-error"
 import { RARITIES, RARITY_COLORS } from "@/lib/const/const.rarity"
 import { Admin } from "@/lib/const/const.url"
 import { cn } from "@/lib/utils"
@@ -64,7 +65,7 @@ export default function EditCardPage() {
 
     setSaving(true)
 
-    const { status } = await cardUpdateOneById(card.id, {
+    const { response, status } = await cardUpdateOneById(card.id, {
       name:   name.trim(),
       rarity,
       image,
@@ -81,7 +82,7 @@ export default function EditCardPage() {
       router.push(Admin.Cards.List)
     }
     else {
-      toast.error("Failed to update card")
+      toast.error(saveError(response, "Failed to update card"))
     }
   }
 

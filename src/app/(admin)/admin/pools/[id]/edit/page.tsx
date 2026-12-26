@@ -15,6 +15,7 @@ import type { PackPayload } from "@/lib/api/db/api.pack"
 import { packAdminFindAll } from "@/lib/api/db/api.pack"
 import type { BannerType, PackPoolPackItem, RotationOrderMode, RotationType } from "@/lib/api/db/api.pack-pool"
 import { packPoolAssignPacks, packPoolFindOneById, packPoolSortRotation, packPoolUpdateOneById } from "@/lib/api/db/api.pack-pool"
+import { saveError } from "@/lib/api/db/save-error"
 import { Admin } from "@/lib/const/const.url"
 import { cn } from "@/lib/utils"
 import { format } from "date-fns"
@@ -211,7 +212,7 @@ export default function EditPoolPage() {
     const packIds = rotationOrderMode === "manual"
       ? rotationGroups.flat()
       : Array.from(selectedPackIds)
-    const { status } = await packPoolUpdateOneById(poolId, {
+    const { response, status } = await packPoolUpdateOneById(poolId, {
       name:                name.trim(),
       description:         description.trim() || undefined,
       image:               image || undefined,
@@ -232,7 +233,7 @@ export default function EditPoolPage() {
 
     if (status >= 400) {
       setSaving(false)
-      toast.error("Failed to update pool")
+      toast.error(saveError(response, "Failed to update pool"))
 
       return
     }

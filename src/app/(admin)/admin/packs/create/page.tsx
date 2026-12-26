@@ -17,6 +17,7 @@ import type { CardTagPayload } from "@/lib/api/db/api.card-tag"
 import { cardTagFindAll } from "@/lib/api/db/api.card-tag"
 import type { AddPackCardsRequestItem, PackConfig, PackPayload } from "@/lib/api/db/api.pack"
 import { packAddCards, packCreateOne } from "@/lib/api/db/api.pack"
+import { saveError } from "@/lib/api/db/save-error"
 import { RARITIES, RARITY_COLORS } from "@/lib/const/const.rarity"
 import { Admin } from "@/lib/const/const.url"
 import { cn } from "@/lib/utils"
@@ -256,7 +257,7 @@ export default function CreatePackPage() {
 
     if (status >= 400 || !response?.payload) {
       setSaving(false)
-      toast.error("Failed to create pack")
+      toast.error(saveError(response, "Failed to create pack"))
 
       return
     }
