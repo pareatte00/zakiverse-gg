@@ -6,7 +6,7 @@ import { Admin, Private, Public } from "@/lib/const/const.url"
 import { useCardCreation } from "@/lib/context/card-creation-context"
 import { deleteCookie } from "@/lib/hook/cookie"
 import { cn } from "@/lib/utils"
-import { Boxes, ChevronDown, ChevronRight, CreditCard, FileStack, Gamepad2, Gift, Layers, LayoutDashboard, LogOut, Plus, Tag } from "lucide-react"
+import { Bot, Boxes, ChevronDown, ChevronRight, CreditCard, FileStack, Gamepad2, Gift, Layers, LayoutDashboard, LogOut, Plus, Tag } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useCallback, useEffect, useState } from "react"
@@ -95,6 +95,10 @@ const NAV: NavGroup[] = [
         ],
       },
     ],
+  },
+  {
+    label: "Integrations",
+    items: [ { label: "Connect AI", href: Admin.ConnectMcp, icon: Bot } ],
   },
 ]
 

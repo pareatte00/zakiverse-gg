@@ -5,6 +5,7 @@ import { authDiscord } from "@/lib/api/db/api.auth"
 import { Cookie } from "@/lib/const/const.cookie"
 import { Admin, Private, Public } from "@/lib/const/const.url"
 import { setCookie } from "@/lib/hook/cookie"
+import { takeLoginReturn } from "@/lib/login-return"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Suspense, useEffect, useRef, useState } from "react"
 
@@ -41,6 +42,14 @@ function CallbackHandler() {
         const wantsAdmin = localStorage.getItem("zakiverse_admin_login")
 
         localStorage.removeItem("zakiverse_admin_login")
+
+        const returnTo = takeLoginReturn()
+
+        if (returnTo) {
+          router.replace(returnTo)
+
+          return
+        }
 
         if (wantsAdmin) {
           const me = await accountGetMe()

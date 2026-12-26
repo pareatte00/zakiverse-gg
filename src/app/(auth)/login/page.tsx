@@ -3,6 +3,7 @@
 import { GameButton } from "@/components/game/game-button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
+import { rememberLoginReturn } from "@/lib/login-return"
 import { DiscordLogoIcon } from "@radix-ui/react-icons"
 import { Shield } from "lucide-react"
 import Link from "next/link"
@@ -19,6 +20,8 @@ export default function LoginPage() {
   const [ adminLogin, setAdminLogin ] = useState(false)
 
   function handleLoginClick() {
+    rememberLoginReturn(new URLSearchParams(window.location.search).get("next"))
+
     if (adminLogin) {
       localStorage.setItem("zakiverse_admin_login", "1")
     }

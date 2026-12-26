@@ -34,6 +34,9 @@ export const Admin = {
     Create: "/admin/pools/create",
     Edit:   (id: string) => `/admin/pools/${id}/edit` as const,
   },
+  // The API sends admins here to approve an AI client; keep in step with
+  // src/service/mcp_oauth/oauth.go in zakiverse-api.
+  ConnectMcp: "/admin/connect-mcp",
 } as const
 
 export const Route = {

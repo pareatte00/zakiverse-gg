@@ -13,6 +13,10 @@ export default function middleware(req: NextRequest) {
 
   url.pathname = Route.Public.Login
 
+  if (req.nextUrl.pathname === Route.Admin.ConnectMcp) {
+    url.search = new URLSearchParams({ next: req.nextUrl.pathname + req.nextUrl.search }).toString()
+  }
+
   return NextResponse.redirect(url)
 }
 
