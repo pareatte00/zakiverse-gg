@@ -14,7 +14,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import type { PackPayload } from "@/lib/api/db/api.pack"
-import { packDeleteOneById, packFindAll } from "@/lib/api/db/api.pack"
+import { packDeleteOneById, packAdminFindAll } from "@/lib/api/db/api.pack"
 import { Admin } from "@/lib/const/const.url"
 import { Input } from "@/components/ui/input"
 import { ChevronLeft, ChevronRight, Gift, Loader2, Pencil, Plus, Search, Trash2 } from "lucide-react"
@@ -38,10 +38,10 @@ export default function PacksListPage() {
   const fetchPacks = useCallback(async (p: number, s: string) => {
     setLoading(true)
 
-    const { response } = await packFindAll({ page: p, limit: PAGE_LIMIT, search: s || undefined })
+    const { response } = await packAdminFindAll({ page: p, page_size: PAGE_LIMIT, search: s || undefined })
 
     setPacks(response?.payload ?? [])
-    setTotal(response?.meta?.total ?? response?.payload?.length ?? 0)
+    setTotal(response?.meta?.total_items ?? response?.payload?.length ?? 0)
     setTotalPages(response?.meta?.total_pages ?? 1)
     setLoading(false)
   }, [])

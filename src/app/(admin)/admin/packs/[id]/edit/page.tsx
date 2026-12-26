@@ -79,8 +79,8 @@ export default function EditPackPage() {
 
     const [ packResult, cardsResult, tagsResult ] = await Promise.all([
       packFindOneById(params.id),
-      cardFindAll({ page: 1, limit: 10, sort: sortField, order: sortOrder }),
-      cardTagFindAll({ page: 1, limit: 100 }),
+      cardFindAll({ page: 1, page_size: 10, sort_by: sortField, sort_direction: sortOrder }),
+      cardTagFindAll({ page: 1, page_size: 100 }),
     ])
 
     if (packResult.status >= 400 || !packResult.response?.payload) {
@@ -128,7 +128,7 @@ export default function EditPackPage() {
     }
 
     setSearchResults(allCards)
-    setSearchTotal(cardsResult.response?.meta?.total ?? allCards.length)
+    setSearchTotal(cardsResult.response?.meta?.total_items ?? allCards.length)
     setTags(tagsResult.response?.payload ?? [])
     setLoading(false)
   }, [ params.id, router ])
@@ -151,7 +151,7 @@ export default function EditPackPage() {
   }, [ cardSearch ])
 
   function buildCardQuery(page: number): CardFindAllQuery {
-    const query: CardFindAllQuery = { page, limit: 10, sort: sortField, order: sortOrder }
+    const query: CardFindAllQuery = { page, page_size: 10, sort_by: sortField, sort_direction: sortOrder }
 
     if (debouncedCardSearch) query.search = debouncedCardSearch
     if (filterRarity) query.rarity = filterRarity
@@ -180,7 +180,7 @@ export default function EditPackPage() {
       const { response } = await cardFindAll(buildCardQuery(1))
 
       setSearchResults(response?.payload ?? [])
-      setSearchTotal(response?.meta?.total ?? response?.payload?.length ?? 0)
+      setSearchTotal(response?.meta?.total_items ?? response?.payload?.length ?? 0)
       setSearchLoading(false)
     })()
   }, [ debouncedCardSearch, filterRarity, filterTag, sortField, sortOrder ])

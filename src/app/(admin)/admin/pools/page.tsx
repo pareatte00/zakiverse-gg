@@ -52,13 +52,13 @@ export default function PoolsListPage() {
 
     const { response } = await packPoolFindAll({
       page:        p,
-      limit:       PAGE_LIMIT,
+      page_size:   PAGE_LIMIT,
       banner_type: filter === "all" ? undefined : filter,
       search:      s || undefined,
     })
 
     setPools(response?.payload ?? [])
-    setTotal(response?.meta?.total ?? response?.payload?.length ?? 0)
+    setTotal(response?.meta?.total_items ?? response?.payload?.length ?? 0)
     setTotalPages(response?.meta?.total_pages ?? 1)
     setLoading(false)
   }, [])

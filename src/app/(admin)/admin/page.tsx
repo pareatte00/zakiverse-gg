@@ -42,11 +42,11 @@ export default function AdminDashboardPage() {
 
     initialized.current = true
 
-    const animeRes = await animeFindAll({ page: 1, limit: 5 })
+    const animeRes = await animeFindAll({ page: 1, page_size: 5 })
 
     setData({
       recentAnime: animeRes.response?.payload ?? [],
-      animeTotal:  animeRes.response?.meta?.total ?? animeRes.response?.payload?.length ?? 0,
+      animeTotal:  animeRes.response?.meta?.total_items ?? animeRes.response?.payload?.length ?? 0,
     })
 
     setLoading(false)

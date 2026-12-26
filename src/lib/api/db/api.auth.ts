@@ -13,7 +13,7 @@ export interface AuthDiscordPayload {
 
 export async function authDiscord(param: AuthDiscordRequest) {
   return await api.post<HttpResponse<AuthDiscordPayload>>({
-    url:        "/v1/account/auth/discord",
+    url:        "/v1/auth/discord",
     data:       param,
     serviceKey: Env.systemServiceKey,
   })

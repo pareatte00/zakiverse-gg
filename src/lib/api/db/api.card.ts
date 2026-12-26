@@ -50,8 +50,8 @@ export interface UpdateCardRequest {
 }
 
 export interface PaginationQuery {
-  page:  number
-  limit: number
+  page:      number
+  page_size: number
 }
 
 export type CardSortField = "name" | "rarity" | "favorite"
@@ -59,12 +59,12 @@ export type CardSortField = "name" | "rarity" | "favorite"
 export type CardSortOrder = "asc" | "desc"
 
 export interface CardFindAllQuery extends PaginationQuery {
-  search?:   string
-  rarity?:   Rarity
-  tag_id?:   string
-  anime_id?: string
-  sort?:     CardSortField
-  order?:    CardSortOrder
+  search?:         string
+  rarity?:         Rarity
+  tag_id?:         string
+  anime_id?:       string
+  sort_by?:        CardSortField
+  sort_direction?: CardSortOrder
 }
 
 export async function cardFindAll(query: CardFindAllQuery) {
@@ -72,7 +72,7 @@ export async function cardFindAll(query: CardFindAllQuery) {
 
   return await api.get<HttpResponse<CardPayload[]>>({
     url:         "/v1/card",
-    data:        query,
+    params:      query,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
   })
@@ -92,7 +92,7 @@ export async function cardCreateOne(param: CreateCardRequest) {
   const token = await findCookie(Cookie.accessToken)
 
   return await api.post<HttpResponse<CardPayload>>({
-    url:         "/v1/card",
+    url:         "/v1/admin/card",
     data:        param,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
@@ -102,8 +102,8 @@ export async function cardCreateOne(param: CreateCardRequest) {
 export async function cardUpdateOneById(id: string, param: UpdateCardRequest) {
   const token = await findCookie(Cookie.accessToken)
 
-  return await api.patch<HttpResponse<CardPayload>>({
-    url:         `/v1/card/${id}`,
+  return await api.put<HttpResponse<CardPayload>>({
+    url:         `/v1/admin/card/${id}`,
     data:        param,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
@@ -114,7 +114,7 @@ export async function cardDeleteOneById(id: string) {
   const token = await findCookie(Cookie.accessToken)
 
   return await api.delete<HttpResponse<void>>({
-    url:         `/v1/card/${id}`,
+    url:         `/v1/admin/card/${id}`,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
   })

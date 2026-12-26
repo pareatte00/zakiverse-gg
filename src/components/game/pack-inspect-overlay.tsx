@@ -237,7 +237,7 @@ export function PackInspectOverlay({ pack, skipEntry, onOpenWithCards, onClose, 
 
     const [ pityRes, historyRes ] = await Promise.all([
       packGetPityInfo(packId),
-      packGetPullHistory(packId, { page: 1, limit: HISTORY_LIMIT }),
+      packGetPullHistory(packId, { page: 1, page_size: HISTORY_LIMIT }),
     ])
 
     setPityInfo(pityRes.response?.payload ?? [])
@@ -251,7 +251,7 @@ export function PackInspectOverlay({ pack, skipEntry, onOpenWithCards, onClose, 
     setLoadingMore(true)
 
     const nextPage = historyPage + 1
-    const { response } = await packGetPullHistory(pack.id, { page: nextPage, limit: HISTORY_LIMIT })
+    const { response } = await packGetPullHistory(pack.id, { page: nextPage, page_size: HISTORY_LIMIT })
 
     setPullHistory((prev) => [ ...prev, ...(response?.payload ?? []) ])
     setHistoryPage(nextPage)

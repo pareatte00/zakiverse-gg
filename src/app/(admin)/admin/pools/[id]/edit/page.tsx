@@ -12,7 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import type { PackPayload } from "@/lib/api/db/api.pack"
-import { packFindAll } from "@/lib/api/db/api.pack"
+import { packAdminFindAll } from "@/lib/api/db/api.pack"
 import type { BannerType, PackPoolPackItem, RotationOrderMode, RotationType } from "@/lib/api/db/api.pack-pool"
 import { packPoolAssignPacks, packPoolFindOneById, packPoolSortRotation, packPoolUpdateOneById } from "@/lib/api/db/api.pack-pool"
 import { Admin } from "@/lib/const/const.url"
@@ -92,7 +92,7 @@ export default function EditPoolPage() {
   const fetchPacks = useCallback(async (search: string) => {
     setPacksLoading(true)
 
-    const { response, status } = await packFindAll({ page: 1, limit: 10, search: search || undefined, unassigned: true })
+    const { response, status } = await packAdminFindAll({ page: 1, page_size: 10, search: search || undefined, unassigned: true })
 
     if (status >= 400) {
       toast.error("Failed to load packs")
@@ -131,7 +131,7 @@ export default function EditPoolPage() {
 
     const [ poolResult, packsResult ] = await Promise.all([
       packPoolFindOneById(poolId),
-      packFindAll({ page: 1, limit: 10, unassigned: true }),
+      packAdminFindAll({ page: 1, page_size: 10, unassigned: true }),
     ])
 
     if (poolResult.status >= 400 || !poolResult.response?.payload) {

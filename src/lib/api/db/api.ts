@@ -4,9 +4,9 @@ import usexAxios from "../../hook/use-xaxios"
 export const api = usexAxios(Env.apiUrl)
 
 export interface PaginationMeta {
-  total:       number
+  total_items: number
   page:        number
-  limit:       number
+  page_size:   number
   total_pages: number
 }
 

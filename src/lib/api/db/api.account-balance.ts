@@ -13,7 +13,7 @@ export async function accountBalanceGet() {
   const token = await findCookie(Cookie.accessToken)
 
   return await api.get<HttpResponse<BalancePayload>>({
-    url:         "/v1/account/balance",
+    url:         "/v1/account/me/balance",
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
   })

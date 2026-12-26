@@ -63,7 +63,7 @@ export default function CardsListPage() {
 
   // Fetch tags for filter
   useEffect(() => {
-    void cardTagFindAll({ page: 1, limit: 100 }).then(({ response }) => {
+    void cardTagFindAll({ page: 1, page_size: 100 }).then(({ response }) => {
       setTags(response?.payload ?? [])
     })
   }, [])
@@ -74,7 +74,7 @@ export default function CardsListPage() {
     const { response } = await cardFindAll(query)
 
     setCards(response?.payload ?? [])
-    setTotal(response?.meta?.total ?? response?.payload?.length ?? 0)
+    setTotal(response?.meta?.total_items ?? response?.payload?.length ?? 0)
     setTotalPages(response?.meta?.total_pages ?? 1)
     setLoading(false)
   }, [])
@@ -83,9 +83,9 @@ export default function CardsListPage() {
   useEffect(() => {
     const query: CardFindAllQuery = {
       page,
-      limit: PAGE_LIMIT,
-      sort:  sortField,
-      order: sortOrder,
+      page_size:      PAGE_LIMIT,
+      sort_by:        sortField,
+      sort_direction: sortOrder,
     }
 
     if (debouncedSearch) query.search = debouncedSearch
@@ -127,9 +127,9 @@ export default function CardsListPage() {
 
       const query: CardFindAllQuery = {
         page,
-        limit: PAGE_LIMIT,
-        sort:  sortField,
-        order: sortOrder,
+        page_size:      PAGE_LIMIT,
+        sort_by:        sortField,
+        sort_direction: sortOrder,
       }
 
       if (debouncedSearch) query.search = debouncedSearch

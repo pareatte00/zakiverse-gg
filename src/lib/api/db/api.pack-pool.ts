@@ -46,7 +46,6 @@ export interface PackPoolPayload {
   next_rotation_at:    string | null
   last_rotated_at:     string | null
   preview_days:        number
-  is_preview:          boolean
   has_preview:         boolean
   packs?:              PackPoolPackItem[]
   created_at:          string
@@ -111,9 +110,9 @@ export interface AssignPacksRequest {
 export interface PackPoolFindAllQuery {
   search?:      string
   banner_type?: BannerType
-  active_only?: boolean
+  is_active?:   boolean
   page:         number
-  limit:        number
+  page_size:    number
 }
 
 // User-facing: get active banners with their current packs
@@ -154,8 +153,8 @@ export async function packPoolFindAll(query: PackPoolFindAllQuery) {
   const token = await findCookie(Cookie.accessToken)
 
   return await api.get<HttpResponse<PackPoolPayload[]>>({
-    url:         "/v1/pack-pool",
-    data:        query,
+    url:         "/v1/admin/pack-pool",
+    params:      query,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
   })
@@ -165,7 +164,7 @@ export async function packPoolCreateOne(param: CreatePackPoolRequest) {
   const token = await findCookie(Cookie.accessToken)
 
   return await api.post<HttpResponse<PackPoolPayload>>({
-    url:         "/v1/pack-pool",
+    url:         "/v1/admin/pack-pool",
     data:        param,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
@@ -175,8 +174,8 @@ export async function packPoolCreateOne(param: CreatePackPoolRequest) {
 export async function packPoolUpdateOneById(id: string, param: UpdatePackPoolRequest) {
   const token = await findCookie(Cookie.accessToken)
 
-  return await api.patch<HttpResponse<PackPoolPayload>>({
-    url:         `/v1/pack-pool/${id}`,
+  return await api.put<HttpResponse<PackPoolPayload>>({
+    url:         `/v1/admin/pack-pool/${id}`,
     data:        param,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
@@ -187,7 +186,7 @@ export async function packPoolDeleteOneById(id: string) {
   const token = await findCookie(Cookie.accessToken)
 
   return await api.delete<HttpResponse<void>>({
-    url:         `/v1/pack-pool/${id}`,
+    url:         `/v1/admin/pack-pool/${id}`,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
   })
@@ -196,8 +195,8 @@ export async function packPoolDeleteOneById(id: string) {
 export async function packPoolSort(param: SortPackPoolRequest) {
   const token = await findCookie(Cookie.accessToken)
 
-  return await api.post<HttpResponse<void>>({
-    url:         "/v1/pack-pool/sort",
+  return await api.put<HttpResponse<void>>({
+    url:         "/v1/admin/pack-pool/reorder",
     data:        param,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
@@ -207,8 +206,8 @@ export async function packPoolSort(param: SortPackPoolRequest) {
 export async function packPoolAssignPacks(id: string, param: AssignPacksRequest) {
   const token = await findCookie(Cookie.accessToken)
 
-  return await api.post<HttpResponse<void>>({
-    url:         `/v1/pack-pool/${id}/assign-packs`,
+  return await api.put<HttpResponse<void>>({
+    url:         `/v1/admin/pack-pool/${id}/packs`,
     data:        param,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
@@ -218,8 +217,8 @@ export async function packPoolAssignPacks(id: string, param: AssignPacksRequest)
 export async function packPoolSortPacks(id: string, param: SortPacksRequest) {
   const token = await findCookie(Cookie.accessToken)
 
-  return await api.post<HttpResponse<void>>({
-    url:         `/v1/pack-pool/${id}/sort-packs`,
+  return await api.put<HttpResponse<void>>({
+    url:         `/v1/admin/pack-pool/${id}/packs/reorder`,
     data:        param,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
@@ -229,8 +228,8 @@ export async function packPoolSortPacks(id: string, param: SortPacksRequest) {
 export async function packPoolSortRotation(id: string, param: SortRotationRequest) {
   const token = await findCookie(Cookie.accessToken)
 
-  return await api.post<HttpResponse<void>>({
-    url:         `/v1/pack-pool/${id}/sort-rotation`,
+  return await api.put<HttpResponse<void>>({
+    url:         `/v1/admin/pack-pool/${id}/rotation/reorder`,
     data:        param,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,

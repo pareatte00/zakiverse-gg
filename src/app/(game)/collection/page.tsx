@@ -94,7 +94,7 @@ export default function CollectionPage() {
     let cancelled = false
 
     void (async () => {
-      const { response } = await animeFindAll({ page: 1, limit: 20, search: debouncedSearch })
+      const { response } = await animeFindAll({ page: 1, page_size: 20, search: debouncedSearch })
 
       if (!cancelled) setAnimes(response?.payload ?? [])
     })()
@@ -113,7 +113,7 @@ export default function CollectionPage() {
     }
 
     void (async () => {
-      const { response } = await cardTagFindAll({ page: 1, limit: 20, search: debouncedSearch })
+      const { response } = await cardTagFindAll({ page: 1, page_size: 20, search: debouncedSearch })
 
       setTags(response?.payload ?? [])
     })()
@@ -126,7 +126,7 @@ export default function CollectionPage() {
     if (page === 1) setCardsLoading(true)
     else setCardsLoadingMore(true)
 
-    const query: CardFindAllQuery = { page, limit: PAGE_LIMIT }
+    const query: CardFindAllQuery = { page, page_size: PAGE_LIMIT }
 
     if (cardSearch) query.search = cardSearch
     if (rarity) query.rarity = rarity
@@ -160,7 +160,7 @@ export default function CollectionPage() {
     if (page === 1) setPacksLoading(true)
     else setPacksLoadingMore(true)
 
-    const query = { page, limit: PAGE_LIMIT, search: debouncedPackSearch || undefined }
+    const query = { page, page_size: PAGE_LIMIT, search: debouncedPackSearch || undefined }
     const { response } = await packFindAll(query)
     const payload = response?.payload ?? []
     const meta = response?.meta

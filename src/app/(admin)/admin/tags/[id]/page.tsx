@@ -46,16 +46,16 @@ export default function TagDetailPage() {
     setCardsLoading(true)
 
     const query: CardFindAllQuery = {
-      page:   p,
-      limit:  PAGE_LIMIT,
-      tag_id: tagId,
-      sort:   "name",
-      order:  "asc",
+      page:           p,
+      page_size:      PAGE_LIMIT,
+      tag_id:         tagId,
+      sort_by:        "name",
+      sort_direction: "asc",
     }
     const { response } = await cardFindAll(query)
 
     setCards(response?.payload ?? [])
-    setTotal(response?.meta?.total ?? response?.payload?.length ?? 0)
+    setTotal(response?.meta?.total_items ?? response?.payload?.length ?? 0)
     setTotalPages(response?.meta?.total_pages ?? 1)
     setCardsLoading(false)
   }, [ tagId ])

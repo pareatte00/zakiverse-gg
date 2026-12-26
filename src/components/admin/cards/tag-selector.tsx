@@ -26,7 +26,7 @@ export function TagSelector({ value, onChange }: TagSelectorProps) {
     fetched.current = true
     setLoading(true)
 
-    const { response } = await cardTagFindAll({ page: 1, limit: 100 })
+    const { response } = await cardTagFindAll({ page: 1, page_size: 100 })
 
     setTags(response?.payload ?? [])
     setLoading(false)

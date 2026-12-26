@@ -45,7 +45,7 @@ function CallbackHandler() {
         if (wantsAdmin) {
           const me = await accountGetMe()
 
-          if (me.status < 400 && me.response?.payload?.role === "admin") {
+          if (me.status < 400 && me.response?.payload?.role === "super_admin") {
             router.replace(Admin.Dashboard)
 
             return

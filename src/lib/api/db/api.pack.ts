@@ -27,7 +27,7 @@ export interface PackCardPayload {
   rarity:        string
   tag_name:      string | null
   is_owned?:     boolean
-  level?:        number
+  level?:        number | null
   anime:         PackCardAnimePayload
 }
 
@@ -74,10 +74,14 @@ export interface UpdatePackRequest {
 }
 
 export interface PackFindAllQuery {
-  page:        number
-  limit:       number
-  search?:     string
+  page:      number
+  page_size: number
+  search?:   string
+}
+
+export interface PackAdminFindAllQuery extends PackFindAllQuery {
   unassigned?: boolean
+  pool_id?:    string
 }
 
 export interface AddPackCardsRequestItem {
@@ -112,8 +116,8 @@ export interface PulledCardPayload {
   tag_name:     string
   favorite:     number
   anime:        PackCardAnimePayload
-  level_up?:    LevelUpPayload
-  coins_gained?: number
+  level_up:     LevelUpPayload | null
+  coins_gained: number | null
 }
 
 export interface PullBalancePayload {
@@ -148,8 +152,8 @@ export interface PullHistoryPayload {
 }
 
 export interface PaginationQuery {
-  page:  number
-  limit: number
+  page:      number
+  page_size: number
 }
 
 export async function packFindAll(query: PackFindAllQuery) {
@@ -157,7 +161,19 @@ export async function packFindAll(query: PackFindAllQuery) {
 
   return await api.get<HttpResponse<PackPayload[]>>({
     url:         "/v1/pack",
-    data:        query,
+    params:      query,
+    bearerToken: token,
+    serviceKey:  Env.systemServiceKey,
+  })
+}
+
+// Admin: list all packs with filters
+export async function packAdminFindAll(query: PackAdminFindAllQuery) {
+  const token = await findCookie(Cookie.accessToken)
+
+  return await api.get<HttpResponse<PackPayload[]>>({
+    url:         "/v1/admin/pack",
+    params:      query,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
   })
@@ -177,7 +193,7 @@ export async function packCreateOne(param: CreatePackRequest) {
   const token = await findCookie(Cookie.accessToken)
 
   return await api.post<HttpResponse<PackPayload>>({
-    url:         "/v1/pack",
+    url:         "/v1/admin/pack",
     data:        param,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
@@ -187,8 +203,8 @@ export async function packCreateOne(param: CreatePackRequest) {
 export async function packUpdateOneById(id: string, param: UpdatePackRequest) {
   const token = await findCookie(Cookie.accessToken)
 
-  return await api.patch<HttpResponse<PackPayload>>({
-    url:         `/v1/pack/${id}`,
+  return await api.put<HttpResponse<PackPayload>>({
+    url:         `/v1/admin/pack/${id}`,
     data:        param,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
@@ -199,7 +215,7 @@ export async function packDeleteOneById(id: string) {
   const token = await findCookie(Cookie.accessToken)
 
   return await api.delete<HttpResponse<void>>({
-    url:         `/v1/pack/${id}`,
+    url:         `/v1/admin/pack/${id}`,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
   })
@@ -209,7 +225,7 @@ export async function packAddCards(id: string, param: AddPackCardsRequest) {
   const token = await findCookie(Cookie.accessToken)
 
   return await api.post<HttpResponse<PackCardPayload[]>>({
-    url:         `/v1/pack/${id}/cards`,
+    url:         `/v1/admin/pack/${id}/cards`,
     data:        param,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
@@ -220,7 +236,7 @@ export async function packRemoveCards(id: string, param: RemovePackCardsRequest)
   const token = await findCookie(Cookie.accessToken)
 
   return await api.delete<HttpResponse<void>>({
-    url:         `/v1/pack/${id}/cards`,
+    url:         `/v1/admin/pack/${id}/cards`,
     data:        param,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
@@ -255,7 +271,7 @@ export async function packGetPullHistory(id: string, query: PaginationQuery) {
 
   return await api.get<HttpResponse<PullHistoryPayload[]>>({
     url:         `/v1/pack/${id}/history`,
-    data:        query,
+    params:      query,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
   })

@@ -64,12 +64,12 @@ export default function TagsListPage() {
 
     const { response } = await cardTagFindAll({
       page,
-      limit:  PAGE_LIMIT,
-      search: debouncedSearch || undefined,
+      page_size: PAGE_LIMIT,
+      search:    debouncedSearch || undefined,
     })
 
     setTags(response?.payload ?? [])
-    setTotal(response?.meta?.total ?? 0)
+    setTotal(response?.meta?.total_items ?? 0)
     setTotalPages(response?.meta?.total_pages ?? 1)
     setLoading(false)
   }, [ page, debouncedSearch ])
@@ -157,8 +157,8 @@ export default function TagsListPage() {
       return
     }
 
-    void cardFindAll({ tag_id: deleteTarget.id, page: 1, limit: 1 }).then(({ response }) => {
-      setDeleteCardCount(response?.meta?.total ?? response?.payload?.length ?? 0)
+    void cardFindAll({ tag_id: deleteTarget.id, page: 1, page_size: 1 }).then(({ response }) => {
+      setDeleteCardCount(response?.meta?.total_items ?? response?.payload?.length ?? 0)
     })
   }, [ deleteTarget ])
 

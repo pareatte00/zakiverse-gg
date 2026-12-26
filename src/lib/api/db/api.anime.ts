@@ -27,9 +27,9 @@ export interface UpdateAnimeRequest {
 }
 
 export interface PaginationQuery {
-  search?: string
-  page:    number
-  limit:   number
+  search?:   string
+  page:      number
+  page_size: number
 }
 
 export async function animeFindAll(query: PaginationQuery) {
@@ -37,7 +37,7 @@ export async function animeFindAll(query: PaginationQuery) {
 
   return await api.get<HttpResponse<AnimePayload[]>>({
     url:         "/v1/anime",
-    data:        query,
+    params:      query,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
   })
@@ -58,7 +58,7 @@ export async function animeCreateOne(param: CreateAnimeRequest) {
   const token = await findCookie(Cookie.accessToken)
 
   return await api.post<HttpResponse<AnimePayload>>({
-    url:         "/v1/anime",
+    url:         "/v1/admin/anime",
     data:        param,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
@@ -69,7 +69,7 @@ export async function animeUpdateOneById(id: string, param: UpdateAnimeRequest) 
   const token = await findCookie(Cookie.accessToken)
 
   return await api.put<HttpResponse<AnimePayload>>({
-    url:         `/v1/anime/${id}`,
+    url:         `/v1/admin/anime/${id}`,
     data:        param,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
@@ -80,7 +80,7 @@ export async function animeDeleteOneById(id: string) {
   const token = await findCookie(Cookie.accessToken)
 
   return await api.delete<HttpResponse<void>>({
-    url:         `/v1/anime/${id}`,
+    url:         `/v1/admin/anime/${id}`,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
   })

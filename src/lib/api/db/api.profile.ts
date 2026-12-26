@@ -69,9 +69,9 @@ export interface UpdateProfileRequest {
 }
 
 export interface ProfileSearchQuery {
-  query: string
-  page:  number
-  limit: number
+  search:    string
+  page:      number
+  page_size: number
 }
 
 // --- Endpoints ---
@@ -86,10 +86,11 @@ export async function profileGetMe() {
   })
 }
 
+// Replaces the whole profile: a field left out is cleared.
 export async function profileUpdateMe(param: UpdateProfileRequest) {
   const token = await findCookie(Cookie.accessToken)
 
-  return await api.patch<HttpResponse<ProfilePayload>>({
+  return await api.put<HttpResponse<ProfilePayload>>({
     url:         "/v1/profile/me",
     data:        param,
     bearerToken: token,
@@ -101,8 +102,8 @@ export async function profileSearch(query: ProfileSearchQuery) {
   const token = await findCookie(Cookie.accessToken)
 
   return await api.get<HttpResponse<ProfileSearchPayload[]>>({
-    url:         "/v1/profile/search",
-    data:        query,
+    url:         "/v1/profile",
+    params:      query,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
   })
@@ -112,7 +113,7 @@ export async function profileGetByIdOrName(identifier: string) {
   const token = await findCookie(Cookie.accessToken)
 
   return await api.get<HttpResponse<ProfilePayload>>({
-    url:         `/v1/profile/${identifier}`,
+    url:         `/v1/profile/${encodeURIComponent(identifier)}`,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
   })

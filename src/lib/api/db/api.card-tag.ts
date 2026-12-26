@@ -21,9 +21,9 @@ export interface UpdateCardTagRequest {
 }
 
 export interface PaginationQuery {
-  page:    number
-  limit:   number
-  search?: string
+  page:      number
+  page_size: number
+  search?:   string
 }
 
 export async function cardTagFindAll(query: PaginationQuery) {
@@ -31,7 +31,7 @@ export async function cardTagFindAll(query: PaginationQuery) {
 
   return await api.get<HttpResponse<CardTagPayload[]>>({
     url:         "/v1/card-tag",
-    data:        query,
+    params:      query,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
   })
@@ -41,7 +41,7 @@ export async function cardTagFindOneById(id: string) {
   const token = await findCookie(Cookie.accessToken)
 
   return await api.get<HttpResponse<CardTagPayload>>({
-    url:         `/v1/card-tag/${id}`,
+    url:         `/v1/admin/card-tag/${id}`,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
   })
@@ -51,7 +51,7 @@ export async function cardTagCreateOne(param: CreateCardTagRequest) {
   const token = await findCookie(Cookie.accessToken)
 
   return await api.post<HttpResponse<CardTagPayload>>({
-    url:         "/v1/card-tag",
+    url:         "/v1/admin/card-tag",
     data:        param,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
@@ -61,8 +61,8 @@ export async function cardTagCreateOne(param: CreateCardTagRequest) {
 export async function cardTagUpdateOneById(id: string, param: UpdateCardTagRequest) {
   const token = await findCookie(Cookie.accessToken)
 
-  return await api.patch<HttpResponse<CardTagPayload>>({
-    url:         `/v1/card-tag/${id}`,
+  return await api.put<HttpResponse<CardTagPayload>>({
+    url:         `/v1/admin/card-tag/${id}`,
     data:        param,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
@@ -73,7 +73,7 @@ export async function cardTagDeleteOneById(id: string) {
   const token = await findCookie(Cookie.accessToken)
 
   return await api.delete<HttpResponse<void>>({
-    url:         `/v1/card-tag/${id}`,
+    url:         `/v1/admin/card-tag/${id}`,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
   })
