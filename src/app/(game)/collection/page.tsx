@@ -263,7 +263,7 @@ export default function CollectionPage() {
   return (
     <div className={"flex min-h-full"}>
       {/* ── Left sidebar ── */}
-      <div className={"w-14 shrink-0 bg-gradient-to-b from-stone-950 from-60% to-transparent"}>
+      <div className={"-mt-20 w-14 shrink-0 pt-20 bg-gradient-to-b from-stone-950 from-60% to-transparent"}>
         <div className={"sticky top-0 flex flex-col items-center gap-1.5 px-1.5 pt-3"}>
           {/* Tab toggles */}
           {([ "cards", "packs" ] as const).map((t) => {
@@ -493,6 +493,7 @@ export default function CollectionPage() {
                           <GameCard
                             anime={card.anime?.title}
                             backgroundImage={card.config?.background_image}
+                            event={card.event}
                             image={card.image}
                             name={card.name}
                             noModal={!card.is_owned}
@@ -570,6 +571,7 @@ export default function CollectionPage() {
                             >
                               <GameCard
                                 anime={card.anime?.title}
+                                event={card.event}
                                 image={card.image}
                                 name={card.name}
                                 noModal={!card.is_owned}

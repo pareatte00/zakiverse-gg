@@ -307,6 +307,7 @@ export function CardReveal({ card, index, total, nextCardRarity, onAdvance, onSk
                 noModal
                 anime={card.anime_title}
                 backgroundImage={card.background_image}
+                event={card.event}
                 image={card.image}
                 name={card.name}
                 rarity={card.rarity}

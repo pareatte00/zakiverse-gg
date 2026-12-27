@@ -1,17 +1,10 @@
 "use client"
 
 import { GameButton } from "@/components/game/game-button"
-import { DiscordLogoIcon } from "@radix-ui/react-icons"
+import { Public } from "@/lib/const/const.url"
 import { ShieldAlert } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useState } from "react"
-
-const DISCORD_AUTH_URL = `https://discord.com/oauth2/authorize?${new URLSearchParams({
-  client_id:     process.env.NEXT_PUBLIC_DISCORD_CLIENT_ID!,
-  redirect_uri:  process.env.NEXT_PUBLIC_DISCORD_REDIRECT_URI!,
-  response_type: "code",
-  scope:         "identify email",
-}).toString()}`
 
 export function SessionExpiredModal() {
   const [ open, setOpen ] = useState(false)
@@ -38,11 +31,8 @@ export function SessionExpiredModal() {
           Your session has expired. Please log in again to continue.
         </p>
 
-        <GameButton asChild className={"mt-6 w-full"} variant={"discord"}>
-          <Link href={DISCORD_AUTH_URL}>
-            <DiscordLogoIcon className={"h-5 w-5"} />
-            Login with Discord
-          </Link>
+        <GameButton asChild className={"mt-6 w-full"} variant={"amber"}>
+          <Link href={Public.Login}>Sign in again</Link>
         </GameButton>
       </div>
     </div>

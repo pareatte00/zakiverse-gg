@@ -212,37 +212,31 @@ summary {
   cursor: pointer;
 }
 
-/* Safe area padding for phones with home indicator */
-.pb-safe {
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+/* Floating glass bars of the player app */
+.glass-island {
+  border-radius: 9999px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  background: linear-gradient(180deg, rgb(68 64 60 / 0.5), rgb(28 25 23 / 0.62));
+  backdrop-filter: blur(18px) saturate(180%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.2),
+    inset 0 -1px 0 rgb(255 255 255 / 0.05),
+    0 12px 32px -8px rgb(0 0 0 / 0.65);
 }
 
-/* Center nav button — subtle shine sweep */
-@keyframes center-shine {
-  0% {
-    transform: translateX(-100%) rotate(20deg);
-  }
-  100% {
-    transform: translateX(200%) rotate(20deg);
-  }
+/* The selected tab: a brighter piece of glass that slides between tabs */
+.glass-island-thumb {
+  background: rgb(255 255 255 / 0.14);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25);
+}
+.glass-island-thumb-gold {
+  background: rgb(245 158 11 / 0.24);
+  box-shadow: inset 0 1px 0 rgb(253 230 138 / 0.35);
 }
 
-.nav-center-btn {
-  overflow: hidden;
-}
-.nav-center-btn::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    105deg,
-    transparent 40%,
-    rgba(255, 255, 255, 0.06) 45%,
-    rgba(255, 255, 255, 0.12) 50%,
-    rgba(255, 255, 255, 0.06) 55%,
-    transparent 60%
-  );
-  transform: translateX(-100%) rotate(20deg);
-  animation: center-shine 3s ease-in-out infinite;
-  pointer-events: none;
+@media (prefers-reduced-transparency: reduce) {
+  .glass-island {
+    background: #292524;
+    backdrop-filter: none;
+  }
 }

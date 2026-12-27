@@ -1,5 +1,6 @@
 "use client"
 
+import type { CardEvent } from "@/components/game/event-effect"
 import type { Rarity } from "@/components/game/game-card"
 import type { PullMode } from "@/lib/api/db/api.pack"
 import { packPull } from "@/lib/api/db/api.pack"
@@ -16,6 +17,7 @@ export interface EnrichedPulledCard {
   image:             string
   background_image?: string
   tag_name?:         string
+  event?:            CardEvent | null
   anime_title?:      string
 }
 
@@ -194,6 +196,7 @@ export function usePackOpening() {
         image:            pc.image,
         background_image: pc.config?.background_image,
         tag_name:         pc.tag_name,
+        event:            pc.event,
         anime_title:      pc.anime?.title,
       }))
 

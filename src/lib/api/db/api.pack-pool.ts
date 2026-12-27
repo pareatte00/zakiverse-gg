@@ -52,61 +52,6 @@ export interface PackPoolPayload {
   updated_at:          string
 }
 
-export interface CreatePackPoolRequest {
-  name:                string
-  description?:        string
-  image?:              string
-  banner_type:         BannerType
-  sort_order?:         number
-  is_active:           boolean
-  open_at?:            string
-  close_at?:           string
-  active_count:        number
-  rotation_type:       RotationType
-  rotation_day?:       number
-  rotation_interval?:  number
-  rotation_hour?:      number
-  timezone_offset?:    number
-  rotation_order_mode: RotationOrderMode
-  preview_days?:       number
-}
-
-export interface UpdatePackPoolRequest {
-  name?:                string
-  description?:         string
-  image?:               string
-  banner_type?:         BannerType
-  sort_order?:          number
-  is_active?:           boolean
-  open_at?:             string
-  close_at?:            string
-  active_count?:        number
-  rotation_type?:       RotationType
-  rotation_day?:        number
-  rotation_interval?:   number
-  rotation_hour?:       number
-  timezone_offset?:     number
-  rotation_order_mode?: RotationOrderMode
-  preview_days?:        number
-}
-
-export interface SortPackPoolRequest {
-  banner_type: BannerType
-  ids:         string[]
-}
-
-export interface SortPacksRequest {
-  ids: string[]
-}
-
-export interface SortRotationRequest {
-  ids: string[]
-}
-
-export interface AssignPacksRequest {
-  ids: string[]
-}
-
 export interface PackPoolFindAllQuery {
   search?:      string
   banner_type?: BannerType
@@ -121,17 +66,6 @@ export async function packPoolFindActiveBanners() {
 
   return await api.get<HttpResponse<PackPoolPayload[]>>({
     url:         "/v1/pack-pool/active",
-    bearerToken: token,
-    serviceKey:  Env.systemServiceKey,
-  })
-}
-
-// User-facing: get a single pool with its current packs
-export async function packPoolFindOneById(id: string) {
-  const token = await findCookie(Cookie.accessToken)
-
-  return await api.get<HttpResponse<PackPoolPayload>>({
-    url:         `/v1/pack-pool/${id}`,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
   })
@@ -160,77 +94,12 @@ export async function packPoolFindAll(query: PackPoolFindAllQuery) {
   })
 }
 
-export async function packPoolCreateOne(param: CreatePackPoolRequest) {
+// Admin: one pool with all of its packs, not only the ones showing now
+export async function packPoolAdminFindOneById(id: string) {
   const token = await findCookie(Cookie.accessToken)
 
-  return await api.post<HttpResponse<PackPoolPayload>>({
-    url:         "/v1/admin/pack-pool",
-    data:        param,
-    bearerToken: token,
-    serviceKey:  Env.systemServiceKey,
-  })
-}
-
-export async function packPoolUpdateOneById(id: string, param: UpdatePackPoolRequest) {
-  const token = await findCookie(Cookie.accessToken)
-
-  return await api.put<HttpResponse<PackPoolPayload>>({
+  return await api.get<HttpResponse<PackPoolPayload>>({
     url:         `/v1/admin/pack-pool/${id}`,
-    data:        param,
-    bearerToken: token,
-    serviceKey:  Env.systemServiceKey,
-  })
-}
-
-export async function packPoolDeleteOneById(id: string) {
-  const token = await findCookie(Cookie.accessToken)
-
-  return await api.delete<HttpResponse<void>>({
-    url:         `/v1/admin/pack-pool/${id}`,
-    bearerToken: token,
-    serviceKey:  Env.systemServiceKey,
-  })
-}
-
-export async function packPoolSort(param: SortPackPoolRequest) {
-  const token = await findCookie(Cookie.accessToken)
-
-  return await api.put<HttpResponse<void>>({
-    url:         "/v1/admin/pack-pool/reorder",
-    data:        param,
-    bearerToken: token,
-    serviceKey:  Env.systemServiceKey,
-  })
-}
-
-export async function packPoolAssignPacks(id: string, param: AssignPacksRequest) {
-  const token = await findCookie(Cookie.accessToken)
-
-  return await api.put<HttpResponse<void>>({
-    url:         `/v1/admin/pack-pool/${id}/packs`,
-    data:        param,
-    bearerToken: token,
-    serviceKey:  Env.systemServiceKey,
-  })
-}
-
-export async function packPoolSortPacks(id: string, param: SortPacksRequest) {
-  const token = await findCookie(Cookie.accessToken)
-
-  return await api.put<HttpResponse<void>>({
-    url:         `/v1/admin/pack-pool/${id}/packs/reorder`,
-    data:        param,
-    bearerToken: token,
-    serviceKey:  Env.systemServiceKey,
-  })
-}
-
-export async function packPoolSortRotation(id: string, param: SortRotationRequest) {
-  const token = await findCookie(Cookie.accessToken)
-
-  return await api.put<HttpResponse<void>>({
-    url:         `/v1/admin/pack-pool/${id}/rotation/reorder`,
-    data:        param,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
   })

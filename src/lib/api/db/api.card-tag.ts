@@ -1,5 +1,6 @@
 "use server"
 
+import type { CardEvent } from "@/components/game/event-effect"
 import { Cookie } from "@/lib/const/const.cookie"
 import { Env } from "@/lib/const/const.env"
 import { findCookie } from "@/lib/hook/cookie"
@@ -8,16 +9,9 @@ import { api, HttpResponse } from "./api"
 export interface CardTagPayload {
   id:         string
   name:       string
+  event:      CardEvent | null
   created_at: string
   updated_at: string
-}
-
-export interface CreateCardTagRequest {
-  name: string
-}
-
-export interface UpdateCardTagRequest {
-  name?: string
 }
 
 export interface PaginationQuery {
@@ -41,38 +35,6 @@ export async function cardTagFindOneById(id: string) {
   const token = await findCookie(Cookie.accessToken)
 
   return await api.get<HttpResponse<CardTagPayload>>({
-    url:         `/v1/admin/card-tag/${id}`,
-    bearerToken: token,
-    serviceKey:  Env.systemServiceKey,
-  })
-}
-
-export async function cardTagCreateOne(param: CreateCardTagRequest) {
-  const token = await findCookie(Cookie.accessToken)
-
-  return await api.post<HttpResponse<CardTagPayload>>({
-    url:         "/v1/admin/card-tag",
-    data:        param,
-    bearerToken: token,
-    serviceKey:  Env.systemServiceKey,
-  })
-}
-
-export async function cardTagUpdateOneById(id: string, param: UpdateCardTagRequest) {
-  const token = await findCookie(Cookie.accessToken)
-
-  return await api.put<HttpResponse<CardTagPayload>>({
-    url:         `/v1/admin/card-tag/${id}`,
-    data:        param,
-    bearerToken: token,
-    serviceKey:  Env.systemServiceKey,
-  })
-}
-
-export async function cardTagDeleteOneById(id: string) {
-  const token = await findCookie(Cookie.accessToken)
-
-  return await api.delete<HttpResponse<void>>({
     url:         `/v1/admin/card-tag/${id}`,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,

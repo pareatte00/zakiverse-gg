@@ -7,7 +7,7 @@ import { api, HttpResponse } from "./api"
 
 export interface AccountMePayload {
   id:         string
-  discord_id: string
+  discord_id: string | null
   username:   string
   email:      string
   avatar:     string | null

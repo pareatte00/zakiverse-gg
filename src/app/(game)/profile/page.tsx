@@ -2,9 +2,8 @@
 
 import { GameButton } from "@/components/game/game-button"
 import { useUser } from "@/components/provider/UserProvider"
-import { Cookie } from "@/lib/const/const.cookie"
+import { clearSession } from "@/lib/auth/session"
 import { Private, Public } from "@/lib/const/const.url"
-import { deleteCookie } from "@/lib/hook/cookie"
 import { LogOut, UserStar } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -15,7 +14,7 @@ export default function ProfilePage() {
   const isAdmin = user?.role === "admin"
 
   async function handleLogout() {
-    await deleteCookie(Cookie.accessToken)
+    await clearSession()
     router.replace(Public.Login)
   }
 

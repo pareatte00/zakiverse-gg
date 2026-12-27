@@ -171,6 +171,7 @@ async function pullAndEnrich(packId: string, mode: PullMode) {
     image:            pc.image,
     background_image: pc.config?.background_image,
     tag_name:         pc.tag_name,
+    event:            pc.event,
     anime_title:      pc.anime?.title,
   }))
   const highestRarity = enriched.reduce<Rarity>(

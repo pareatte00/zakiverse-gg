@@ -12,8 +12,8 @@ export default function GameLayout({ children }: { children: React.ReactNode }) 
         <UserProvider>
           <GameHeader />
 
-          {/* Content area — pad bottom for navbar */}
-          <main className={"flex-1 overflow-y-auto pb-20"}>
+          {/* Content scrolls under both floating bars */}
+          <main className={"flex-1 overflow-y-auto overflow-x-hidden pb-28 pt-20"}>
             {children}
           </main>
 

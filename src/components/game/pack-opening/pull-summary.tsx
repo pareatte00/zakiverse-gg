@@ -143,11 +143,14 @@ export function PullSummary({ cards, onClose }: PullSummaryProps) {
                 {/* The actual card — always rendered underneath */}
                 <GameCard
                   noModal
+                  noParticles
                   anime={card.anime_title}
                   backgroundImage={card.background_image}
+                  event={card.event}
                   image={card.image}
                   name={card.name}
                   rarity={card.rarity}
+                  tag={card.event ? card.tag_name : undefined}
                 />
 
                 {/* Rarity color overlay — covers card, then dissolves */}

@@ -1,25 +1,21 @@
 "use client"
 
 import { AdminSidebar } from "@/components/admin/admin-sidebar"
-import { DraftSidebar } from "@/components/admin/cards/draft-sidebar"
 import { UserProvider } from "@/components/provider/UserProvider"
 import { Toaster } from "@/components/ui/sonner"
-import { CardCreationProvider } from "@/lib/context/card-creation-context"
+import { Suspense } from "react"
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
     <UserProvider>
-      <CardCreationProvider>
-        <div className={"flex h-screen bg-zinc-950"}>
-          <AdminSidebar />
+      <div className={"flex h-dvh flex-col bg-zinc-950 md:flex-row"}>
+        <AdminSidebar />
 
-          <main className={"flex-1 overflow-y-auto"}>
-            {children}
-          </main>
-
-          <DraftSidebar />
-        </div>
-      </CardCreationProvider>
+        {/* The lists read their filters from the address, which Next only allows inside Suspense. */}
+        <main className={"min-w-0 flex-1 overflow-y-auto overflow-x-hidden"}>
+          <Suspense>{children}</Suspense>
+        </main>
+      </div>
 
       <Toaster />
     </UserProvider>

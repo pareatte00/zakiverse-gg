@@ -1,5 +1,6 @@
 "use server"
 
+import type { CardEvent } from "@/components/game/event-effect"
 import { Cookie } from "@/lib/const/const.cookie"
 import { Env } from "@/lib/const/const.env"
 import { findCookie } from "@/lib/hook/cookie"
@@ -26,6 +27,7 @@ export interface PackCardPayload {
   image:         string
   rarity:        string
   tag_name:      string | null
+  event:         CardEvent | null
   is_owned?:     boolean
   level?:        number | null
   anime:         PackCardAnimePayload
@@ -47,32 +49,6 @@ export interface PackPayload {
   cards?:         PackCardPayload[]
 }
 
-export interface CreatePackRequest {
-  code:            string
-  name:            string
-  description?:    string
-  image:           string
-  name_image?:     string
-  cards_per_pull:  number
-  sort_order?:     number
-  config:          PackConfig
-  pool_id?:        string
-  rotation_order?: number
-}
-
-export interface UpdatePackRequest {
-  code?:           string
-  name?:           string
-  description?:    string
-  image?:          string
-  name_image?:     string
-  cards_per_pull?: number
-  sort_order?:     number
-  config?:         PackConfig
-  pool_id?:        string
-  rotation_order?: number
-}
-
 export interface PackFindAllQuery {
   page:      number
   page_size: number
@@ -82,21 +58,6 @@ export interface PackFindAllQuery {
 export interface PackAdminFindAllQuery extends PackFindAllQuery {
   unassigned?: boolean
   pool_id?:    string
-}
-
-export interface AddPackCardsRequestItem {
-  card_id:        string
-  weight:         number
-  is_featured:    boolean
-  featured_rate?: number
-}
-
-export interface AddPackCardsRequest {
-  cards: AddPackCardsRequestItem[]
-}
-
-export interface RemovePackCardsRequest {
-  card_ids: string[]
 }
 
 export interface LevelUpPayload {
@@ -114,6 +75,7 @@ export interface PulledCardPayload {
   image:        string
   config:       CardConfig
   tag_name:     string
+  event:        CardEvent | null
   favorite:     number
   anime:        PackCardAnimePayload
   level_up:     LevelUpPayload | null
@@ -144,6 +106,7 @@ export interface PullHistoryPayload {
   card_name:   string
   card_image:  string
   tag_name:    string | null
+  event:       CardEvent | null
   rarity:      string
   is_pity:     boolean
   is_featured: boolean
@@ -179,65 +142,21 @@ export async function packAdminFindAll(query: PackAdminFindAllQuery) {
   })
 }
 
+export async function packAdminFindOneById(id: string) {
+  const token = await findCookie(Cookie.accessToken)
+
+  return await api.get<HttpResponse<PackPayload>>({
+    url:         `/v1/admin/pack/${id}`,
+    bearerToken: token,
+    serviceKey:  Env.systemServiceKey,
+  })
+}
+
 export async function packFindOneById(id: string) {
   const token = await findCookie(Cookie.accessToken)
 
   return await api.get<HttpResponse<PackPayload>>({
     url:         `/v1/pack/${id}`,
-    bearerToken: token,
-    serviceKey:  Env.systemServiceKey,
-  })
-}
-
-export async function packCreateOne(param: CreatePackRequest) {
-  const token = await findCookie(Cookie.accessToken)
-
-  return await api.post<HttpResponse<PackPayload>>({
-    url:         "/v1/admin/pack",
-    data:        param,
-    bearerToken: token,
-    serviceKey:  Env.systemServiceKey,
-  })
-}
-
-export async function packUpdateOneById(id: string, param: UpdatePackRequest) {
-  const token = await findCookie(Cookie.accessToken)
-
-  return await api.put<HttpResponse<PackPayload>>({
-    url:         `/v1/admin/pack/${id}`,
-    data:        param,
-    bearerToken: token,
-    serviceKey:  Env.systemServiceKey,
-  })
-}
-
-export async function packDeleteOneById(id: string) {
-  const token = await findCookie(Cookie.accessToken)
-
-  return await api.delete<HttpResponse<void>>({
-    url:         `/v1/admin/pack/${id}`,
-    bearerToken: token,
-    serviceKey:  Env.systemServiceKey,
-  })
-}
-
-export async function packAddCards(id: string, param: AddPackCardsRequest) {
-  const token = await findCookie(Cookie.accessToken)
-
-  return await api.post<HttpResponse<PackCardPayload[]>>({
-    url:         `/v1/admin/pack/${id}/cards`,
-    data:        param,
-    bearerToken: token,
-    serviceKey:  Env.systemServiceKey,
-  })
-}
-
-export async function packRemoveCards(id: string, param: RemovePackCardsRequest) {
-  const token = await findCookie(Cookie.accessToken)
-
-  return await api.delete<HttpResponse<void>>({
-    url:         `/v1/admin/pack/${id}/cards`,
-    data:        param,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
   })

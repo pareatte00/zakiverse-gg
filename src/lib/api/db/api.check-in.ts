@@ -48,38 +48,6 @@ export interface ClaimResultPayload {
   balance: { coin: number }
 }
 
-// --- Admin types ---
-
-export interface CreateCheckInPlanRequest {
-  code:         string
-  name:         string
-  description?: string
-  type:         CheckInType
-  interval:     number
-  max_claims?:  number
-  rewards:      string
-  reset_policy: CheckInResetPolicy
-  is_active?:   boolean
-  starts_at?:   string
-  ends_at?:     string
-  sort_order?:  number
-}
-
-export interface UpdateCheckInPlanRequest {
-  code?:         string
-  name?:         string
-  description?:  string
-  type?:         CheckInType
-  interval?:     number
-  max_claims?:   number
-  rewards?:      string
-  reset_policy?: CheckInResetPolicy
-  is_active?:    boolean
-  starts_at?:    string
-  ends_at?:      string
-  sort_order?:   number
-}
-
 export interface PaginationQuery {
   page:      number
   page_size: number
@@ -124,38 +92,6 @@ export async function checkInPlanFindOneById(id: string) {
   const token = await findCookie(Cookie.accessToken)
 
   return await api.get<HttpResponse<CheckInPlanPayload>>({
-    url:         `/v1/admin/check-in-plan/${id}`,
-    bearerToken: token,
-    serviceKey:  Env.systemServiceKey,
-  })
-}
-
-export async function checkInPlanCreateOne(param: CreateCheckInPlanRequest) {
-  const token = await findCookie(Cookie.accessToken)
-
-  return await api.post<HttpResponse<CheckInPlanPayload>>({
-    url:         "/v1/admin/check-in-plan",
-    data:        param,
-    bearerToken: token,
-    serviceKey:  Env.systemServiceKey,
-  })
-}
-
-export async function checkInPlanUpdateOneById(id: string, param: UpdateCheckInPlanRequest) {
-  const token = await findCookie(Cookie.accessToken)
-
-  return await api.put<HttpResponse<CheckInPlanPayload>>({
-    url:         `/v1/admin/check-in-plan/${id}`,
-    data:        param,
-    bearerToken: token,
-    serviceKey:  Env.systemServiceKey,
-  })
-}
-
-export async function checkInPlanDeleteOneById(id: string) {
-  const token = await findCookie(Cookie.accessToken)
-
-  return await api.delete<HttpResponse<void>>({
     url:         `/v1/admin/check-in-plan/${id}`,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,

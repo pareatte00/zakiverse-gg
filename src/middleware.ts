@@ -21,5 +21,5 @@ export default function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: [ "/((?!api|_next/static|_next/image|.*\\.png$|.*\\.ico$|login|auth).*)" ],
+  matcher: [ "/((?!api|_next/static|_next/image|.*\\.png$|.*\\.ico$|login|auth|lab/).*)" ],
 }
