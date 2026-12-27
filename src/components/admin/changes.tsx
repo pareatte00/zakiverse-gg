@@ -1,12 +1,11 @@
 "use client"
 
-import { AdminSection, formatDateTime } from "@/components/admin/admin-detail"
+import { AdminFields, AdminSection, formatDateTime } from "@/components/admin/admin-detail"
 import { RowsSkeleton } from "@/components/admin/admin-list"
+import { AdminRow, AdminRows } from "@/components/admin/admin-rows"
 import { changeFindAll, type ChangeDetailPayload, type ChangePayload, type ChangeResource } from "@/lib/api/db/api.change"
 import { Admin } from "@/lib/const/const.url"
 import { cn } from "@/lib/utils"
-import { ChevronRight } from "lucide-react"
-import Link from "next/link"
 import { useEffect, useState } from "react"
 
 const HISTORY_SIZE = 10
@@ -41,26 +40,22 @@ export function resourceHref(resource: ChangeResource, id: string): string | nul
 
 export function ChangeRows({ changes }: { changes: ChangePayload[] }) {
   return (
-    <ul className={"divide-y divide-zinc-800/60 rounded-xl border border-zinc-800/60 bg-zinc-900/60"}>
+    <AdminRows>
       {changes.map((change) => (
-        <li key={change.id}>
-          <Link className={"flex items-center gap-3 px-4 py-3 transition-colors hover:bg-zinc-800/40"} href={Admin.Changes.Detail(change.id)}>
-            <span className={cn("h-2 w-2 shrink-0 rounded-full", DOTS[change.method])} />
-
-            <span className={"min-w-0 flex-1"}>
-              <span className={"block truncate text-sm text-zinc-200"}>
-                {change.action}
-                {change.resource_name && <span className={"text-zinc-400"}>: {change.resource_name}</span>}
-              </span>
-
-              <span className={"block text-xs text-zinc-500"}>{change.username}, {formatDateTime(change.created_at)}</span>
-            </span>
-
-            <ChevronRight className={"h-4 w-4 shrink-0 text-zinc-600"} />
-          </Link>
-        </li>
+        <AdminRow
+          href={Admin.Changes.Detail(change.id)}
+          key={change.id}
+          mark={<span className={cn("size-2 shrink-0 rounded-full", DOTS[change.method])} />}
+          note={`${change.username}, ${formatDateTime(change.created_at)}`}
+          title={(
+            <>
+              {change.action}
+              {change.resource_name && <span className={"text-muted-foreground"}>: {change.resource_name}</span>}
+            </>
+          )}
+        />
       ))}
-    </ul>
+    </AdminRows>
   )
 }
 
@@ -85,9 +80,9 @@ export function RecentChanges({ title, resource, id }: { title: string, resource
       {changes === null
         ? <RowsSkeleton />
         : changes === "failed"
-          ? <p className={"text-sm text-zinc-500"}>Could not load the history. Reload the page to try again.</p>
+          ? <p className={"text-sm text-muted-foreground"}>Could not load the history. Reload the page to try again.</p>
           : changes.length === 0
-            ? <p className={"text-sm text-zinc-500"}>No changes recorded yet.</p>
+            ? <p className={"text-sm text-muted-foreground"}>No changes recorded yet.</p>
             : <ChangeRows changes={changes} />}
     </AdminSection>
   )
@@ -149,29 +144,26 @@ export function ChangeDiff({ change }: { change: ChangeDetailPayload }) {
 
   return (
     <AdminSection title={before && after ? "What changed" : before ? "What was deleted" : "What was created"}>
-      <dl className={"divide-y divide-zinc-800/60 rounded-xl border border-zinc-800/60 bg-zinc-900/60 text-sm"}>
-        {rows.map((row, i) => (
-          <div className={"grid gap-x-4 gap-y-1 px-4 py-3 sm:grid-cols-[12rem_minmax(0,1fr)]"} key={i}>
-            <dt className={"text-zinc-500"}>{row.label}</dt>
+      <AdminFields
+        fields={rows.map((row) => [
+          row.label,
+          before && after
+            ? (
+              <div className={"space-y-0.5"} key={"values"}>
+                <p className={"text-red-300/80"}>
+                  <span className={"text-muted-foreground"}>Before: </span>
+                  {show(row.from)}
+                </p>
 
-            {before && after
-              ? (
-                <dd className={"min-w-0 space-y-0.5 break-words"}>
-                  <p className={"text-red-300/80"}>
-                    <span className={"text-zinc-500"}>Before: </span>
-                    {show(row.from)}
-                  </p>
-
-                  <p className={"text-emerald-300"}>
-                    <span className={"text-zinc-500"}>After: </span>
-                    {show(row.to)}
-                  </p>
-                </dd>
-              )
-              : <dd className={"min-w-0 break-words text-zinc-200"}>{show(before ? row.from : row.to)}</dd>}
-          </div>
-        ))}
-      </dl>
+                <p className={"text-emerald-300"}>
+                  <span className={"text-muted-foreground"}>After: </span>
+                  {show(row.to)}
+                </p>
+              </div>
+            )
+            : show(before ? row.from : row.to),
+        ])}
+      />
     </AdminSection>
   )
 }

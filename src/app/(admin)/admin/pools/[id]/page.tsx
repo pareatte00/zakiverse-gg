@@ -1,6 +1,6 @@
 "use client"
 
-import { ActiveBadge, AdminFields, AdminLink, AdminPlaceholder, AdminSection, formatDateTime } from "@/components/admin/admin-detail"
+import { ActiveBadge, AdminFields, AdminId, AdminLink, AdminPlaceholder, AdminSection, formatDateTime } from "@/components/admin/admin-detail"
 import { AdminPageHeader } from "@/components/admin/admin-page-header"
 import { AdminRow, AdminRows } from "@/components/admin/admin-rows"
 import { RecentChanges } from "@/components/admin/changes"
@@ -52,14 +52,14 @@ export default function PoolPage() {
               ] satisfies Array<[string, string | number]>
               : []),
             [ "Image", pool.image ? <AdminLink href={pool.image} key={"image"} /> : "None" ],
-            [ "ID", <code className={"break-all text-xs text-zinc-400"} key={"id"}>{pool.id}</code> ],
+            [ "ID", <AdminId id={pool.id} key={"id"} /> ],
           ]}
         />
       </div>
 
       <AdminSection title={`Packs (${packs.length})`}>
         {packs.length === 0
-          ? <p className={"text-sm text-zinc-500"}>This pool has no packs yet.</p>
+          ? <p className={"text-sm text-muted-foreground"}>This pool has no packs yet.</p>
           : (
             <AdminRows>
               {packs.map((pack) => (

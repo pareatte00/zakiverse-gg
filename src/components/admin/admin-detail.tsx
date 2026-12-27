@@ -1,5 +1,11 @@
 import { AdminPageHeader } from "@/components/admin/admin-page-header"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Table, TableBody, TableCell, TableHead, TableRow } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
+import Link from "next/link"
 import type { ReactNode } from "react"
 
 const DATE_TIME: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" }
@@ -19,8 +25,8 @@ export function AdminPlaceholder({ state, noun, back }: AdminPlaceholderProps) {
   if (state === "loading") {
     return (
       <div className={"p-4 sm:p-8"}>
-        <div className={"h-8 w-48 animate-pulse rounded-lg bg-zinc-800/40"} />
-        <div className={"mt-6 h-64 animate-pulse rounded-xl bg-zinc-800/40"} />
+        <Skeleton className={"h-8 w-48"} />
+        <Skeleton className={"mt-6 h-64"} />
       </div>
     )
   }
@@ -39,7 +45,7 @@ export function AdminPlaceholder({ state, noun, back }: AdminPlaceholderProps) {
 export function AdminSection({ title, children, className }: { title: string, children: ReactNode, className?: string }) {
   return (
     <section className={cn("mt-8", className)}>
-      <h2 className={"mb-3 text-sm font-semibold text-zinc-300"}>{title}</h2>
+      <h2 className={"mb-3 text-sm font-semibold"}>{title}</h2>
       {children}
     </section>
   )
@@ -47,25 +53,40 @@ export function AdminSection({ title, children, className }: { title: string, ch
 
 export function AdminFields({ fields }: { fields: Array<[label: string, value: ReactNode]> }) {
   return (
-    <dl className={"divide-y divide-zinc-800/60 rounded-xl border border-zinc-800/60 bg-zinc-900/60 text-sm"}>
-      {fields.map(([ label, value ]) => (
-        <div className={"grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3 px-4 py-2.5"} key={label}>
-          <dt className={"text-zinc-500"}>{label}</dt>
-          <dd className={"min-w-0 break-words text-zinc-200"}>{value}</dd>
-        </div>
-      ))}
-    </dl>
+    <Card className={"overflow-hidden"}>
+      <Table className={"table-fixed"}>
+        <TableBody>
+          {fields.map(([ label, value ], i) => (
+            <TableRow key={i}>
+              <TableHead className={"h-auto w-32 break-words py-2.5 align-top font-normal sm:w-48"} scope={"row"}>{label}</TableHead>
+              <TableCell className={"break-words py-2.5"}>{value}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Card>
   )
 }
 
+/** A link in running text or a field; an address of another site opens in a new tab. */
 export function AdminLink({ href, label = href }: { href: string, label?: string }) {
-  return <a className={"break-all text-amber-400 hover:underline"} href={href} rel={"noreferrer"} target={"_blank"}>{label}</a>
+  return (
+    <Button asChild className={"inline h-auto whitespace-normal break-words p-0 font-normal"} variant={"link"}>
+      {href.startsWith("/")
+        ? <Link href={href}>{label}</Link>
+        : <a href={href} rel={"noreferrer"} target={"_blank"}>{label}</a>}
+    </Button>
+  )
+}
+
+export function AdminId({ id }: { id: string }) {
+  return <code className={"break-all text-xs text-muted-foreground"}>{id}</code>
 }
 
 export function ActiveBadge({ active }: { active: boolean }) {
   return (
-    <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-medium", active ? "bg-emerald-500/10 text-emerald-400" : "bg-zinc-700/30 text-zinc-400")}>
+    <Badge className={cn("shrink-0", active && "bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/10")} variant={"secondary"}>
       {active ? "Active" : "Off"}
-    </span>
+    </Badge>
   )
 }

@@ -1,6 +1,6 @@
 "use client"
 
-import { AdminFields, AdminLink, AdminPlaceholder } from "@/components/admin/admin-detail"
+import { AdminFields, AdminId, AdminLink, AdminPlaceholder } from "@/components/admin/admin-detail"
 import { AdminPageHeader } from "@/components/admin/admin-page-header"
 import { RecentChanges } from "@/components/admin/changes"
 import { EventBadge } from "@/components/admin/event-badge"
@@ -9,7 +9,6 @@ import { cardFindOneById } from "@/lib/api/db/api.card"
 import { RARITY_COLORS } from "@/lib/const/const.rarity"
 import { Admin } from "@/lib/const/const.url"
 import { useAdminItem } from "@/lib/hook/use-admin-data"
-import Link from "next/link"
 import { useParams } from "next/navigation"
 
 const BACK = { href: Admin.Cards.List, label: "Cards" }
@@ -42,11 +41,11 @@ export default function CardPage() {
         <AdminFields
           fields={[
             [ "Rarity", <span className={RARITY_COLORS[card.rarity].text} key={"rarity"}>{RARITY_COLORS[card.rarity].label}</span> ],
-            [ "Anime", <Link className={"text-amber-400 hover:underline"} href={Admin.Anime.Detail(card.anime.id)} key={"anime"}>{card.anime.title}</Link> ],
+            [ "Anime", <AdminLink href={Admin.Anime.Detail(card.anime.id)} key={"anime"} label={card.anime.title} /> ],
             [
               "Tag",
               card.tag_id
-                ? <Link className={"text-amber-400 hover:underline"} href={Admin.Tags.Detail(card.tag_id)} key={"tag"}>{card.tag_name}</Link>
+                ? <AdminLink href={Admin.Tags.Detail(card.tag_id)} key={"tag"} label={card.tag_name ?? "Open it"} />
                 : "None",
             ],
             [ "Event look", card.event ? <EventBadge event={card.event} key={"event"} /> : "None" ],
@@ -61,7 +60,7 @@ export default function CardPage() {
                   : <AdminLink href={background} key={"background"} />,
             ],
             [ "MyAnimeList", <AdminLink href={`https://myanimelist.net/character/${card.mal_id}`} key={"mal"} label={`#${card.mal_id}`} /> ],
-            [ "ID", <code className={"break-all text-xs text-zinc-400"} key={"id"}>{card.id}</code> ],
+            [ "ID", <AdminId id={card.id} key={"id"} /> ],
           ]}
         />
       </div>

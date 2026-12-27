@@ -1,12 +1,15 @@
 "use client"
 
-import { AdminFields, AdminPlaceholder, formatDateTime } from "@/components/admin/admin-detail"
+import { AdminFields, AdminLink, AdminPlaceholder, formatDateTime } from "@/components/admin/admin-detail"
 import { AdminPageHeader } from "@/components/admin/admin-page-header"
 import { ChangeDiff, resourceHref } from "@/components/admin/changes"
+import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { changeFindOneById } from "@/lib/api/db/api.change"
 import { Admin } from "@/lib/const/const.url"
 import { useAdminItem } from "@/lib/hook/use-admin-data"
-import Link from "next/link"
+import { ChevronsUpDown } from "lucide-react"
 import { useParams } from "next/navigation"
 
 const BACK = { href: Admin.Changes.List, label: "Change history" }
@@ -30,7 +33,7 @@ export default function ChangePage() {
             [
               "Item",
               href
-                ? <Link className={"text-amber-400 hover:underline"} href={href} key={"item"}>{name}</Link>
+                ? <AdminLink href={href} key={"item"} label={name} />
                 : change.resource_name || "Several",
             ],
             [ "Admin", change.username ],
@@ -41,13 +44,20 @@ export default function ChangePage() {
 
       <ChangeDiff change={change} />
 
-      <details className={"mt-8 text-sm"}>
-        <summary className={"cursor-pointer text-zinc-500 hover:text-zinc-300"}>What was sent to the API</summary>
+      <Collapsible className={"mt-8"}>
+        <CollapsibleTrigger asChild>
+          <Button className={"-ml-3 text-muted-foreground"} size={"sm"} variant={"ghost"}>
+            What was sent to the API
+            <ChevronsUpDown />
+          </Button>
+        </CollapsibleTrigger>
 
-        <pre className={"mt-3 overflow-x-auto rounded-xl border border-zinc-800/60 bg-zinc-900/60 p-4 text-xs text-zinc-300"}>
-          {JSON.stringify(change.request, null, 2)}
-        </pre>
-      </details>
+        <CollapsibleContent>
+          <Card className={"mt-2 overflow-x-auto p-4"}>
+            <pre className={"text-xs"}>{JSON.stringify(change.request, null, 2)}</pre>
+          </Card>
+        </CollapsibleContent>
+      </Collapsible>
     </div>
   )
 }

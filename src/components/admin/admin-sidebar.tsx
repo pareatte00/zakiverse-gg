@@ -1,16 +1,30 @@
 "use client"
 
 import { Badge } from "@/components/ui/badge"
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarTrigger,
+  useSidebar,
+} from "@/components/ui/sidebar"
 import { clearSession } from "@/lib/auth/session"
 import { Admin, Private, Public } from "@/lib/const/const.url"
 import { cn } from "@/lib/utils"
-import { Bot, Boxes, CalendarCheck, CreditCard, Film, Gamepad2, Gift, History, Layers, LayoutDashboard, LogOut, type LucideIcon, Menu, Tag } from "lucide-react"
+import { Bot, Boxes, CalendarCheck, CreditCard, Film, Gamepad2, Gift, History, Layers, LayoutDashboard, LogOut, type LucideIcon, Tag } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { useState } from "react"
 import { toast } from "sonner"
 
+// Taller on a phone, where it is pressed with a thumb.
+const BUTTON = "max-md:h-11 data-[active=true]:text-primary"
 const NAV: Array<{ label: string, items: Array<{ label: string, href: string, icon: LucideIcon }> }> = [
   {
     label: "General",
@@ -41,16 +55,18 @@ const NAV: Array<{ label: string, items: Array<{ label: string, href: string, ic
 function Brand() {
   return (
     <div className={"flex items-center gap-2"}>
-      <CreditCard className={"h-5 w-5 text-amber-500"} />
-      <span className={"text-sm font-bold tracking-wider text-zinc-100"}>ZAKIVERSE</span>
-      <Badge className={"bg-amber-500/15 text-amber-400 hover:bg-amber-500/20"} variant={"secondary"}>ADMIN</Badge>
+      <CreditCard className={"size-5 text-primary"} />
+      <span className={"text-sm font-bold tracking-wider text-foreground"}>ZAKIVERSE</span>
+      <Badge className={"text-primary"} variant={"secondary"}>ADMIN</Badge>
     </div>
   )
 }
 
-function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
+/** A column on wide screens, a menu behind the button of AdminTopBar on a phone. */
+export function AdminSidebar() {
   const pathname = usePathname()
   const router = useRouter()
+  const { setOpenMobile } = useSidebar()
 
   async function handleLogout() {
     await clearSession()
@@ -59,85 +75,66 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   }
 
   return (
-    <>
-      <nav className={"flex-1 space-y-5 overflow-y-auto px-3 py-4"}>
+    <Sidebar>
+      <SidebarHeader className={"border-b border-sidebar-border p-4"}>
+        <Brand />
+      </SidebarHeader>
+
+      <SidebarContent>
         {NAV.map((group) => (
-          <div key={group.label}>
-            <p className={"mb-1.5 px-2.5 text-xs font-medium text-zinc-500"}>{group.label}</p>
+          <SidebarGroup key={group.label}>
+            <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
 
-            {group.items.map((item) => {
-              const active = pathname === item.href || (item.href !== Admin.Dashboard && pathname.startsWith(`${item.href}/`))
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {group.items.map((item) => {
+                  const active = pathname === item.href || (item.href !== Admin.Dashboard && pathname.startsWith(`${item.href}/`))
 
-              return (
-                <Link
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "flex items-center gap-2 rounded-md px-2.5 py-2 text-sm transition-colors",
-                    active ? "bg-amber-500/10 text-amber-400" : "text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-200",
-                  )}
-                  href={item.href}
-                  key={item.href}
-                  onClick={onNavigate}
-                >
-                  <item.icon className={"h-4 w-4 shrink-0"} />
-                  {item.label}
-                </Link>
-              )
-            })}
-          </div>
+                  return (
+                    <SidebarMenuItem key={item.href}>
+                      <SidebarMenuButton asChild className={BUTTON} isActive={active}>
+                        <Link aria-current={active ? "page" : undefined} href={item.href} onClick={() => setOpenMobile(false)}>
+                          <item.icon />
+                          <span>{item.label}</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  )
+                })}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
         ))}
-      </nav>
+      </SidebarContent>
 
-      <div className={"border-t border-zinc-800 px-3 py-3"}>
-        <Link
-          className={"flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-amber-400 transition-colors hover:bg-amber-500/10"}
-          href={Private.Home}
-        >
-          <Gamepad2 className={"h-4 w-4 shrink-0"} />
-          Back to Game
-        </Link>
+      <SidebarFooter className={"border-t border-sidebar-border"}>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton asChild className={cn(BUTTON, "text-primary hover:text-primary")}>
+              <Link href={Private.Home}>
+                <Gamepad2 />
+                <span>Back to Game</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
 
-        <button
-          className={"flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-sm text-zinc-400 transition-colors hover:bg-zinc-800/60 hover:text-red-400"}
-          type={"button"}
-          onClick={() => void handleLogout()}
-        >
-          <LogOut className={"h-4 w-4 shrink-0"} />
-          Logout
-        </button>
-      </div>
-    </>
+          <SidebarMenuItem>
+            <SidebarMenuButton className={BUTTON} onClick={() => void handleLogout()}>
+              <LogOut />
+              <span>Logout</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+    </Sidebar>
   )
 }
 
-/** A column on wide screens, a menu behind a button on a phone. */
-export function AdminSidebar() {
-  const [ open, setOpen ] = useState(false)
-
+export function AdminTopBar() {
   return (
-    <>
-      <aside className={"hidden w-60 shrink-0 flex-col border-r border-zinc-800 bg-zinc-950 md:flex"}>
-        <div className={"border-b border-zinc-800 px-5 py-4"}>
-          <Brand />
-        </div>
-
-        <NavLinks />
-      </aside>
-
-      <header className={"flex shrink-0 items-center justify-between border-b border-zinc-800 bg-zinc-950 px-4 py-2 md:hidden"}>
-        <Brand />
-
-        <Sheet open={open} onOpenChange={setOpen}>
-          <SheetTrigger aria-label={"Open menu"} className={"flex h-11 w-11 items-center justify-center rounded-md text-zinc-300 hover:bg-zinc-800/60"}>
-            <Menu className={"h-5 w-5"} />
-          </SheetTrigger>
-
-          <SheetContent aria-describedby={undefined} className={"flex w-64 flex-col gap-0 border-zinc-800 bg-zinc-950 p-0 pt-10"} side={"right"}>
-            <SheetTitle className={"sr-only"}>Admin menu</SheetTitle>
-            <NavLinks onNavigate={() => setOpen(false)} />
-          </SheetContent>
-        </Sheet>
-      </header>
-    </>
+    <header className={"sticky top-0 z-10 flex items-center justify-between border-b bg-sidebar px-4 py-2 md:hidden"}>
+      <Brand />
+      <SidebarTrigger className={"size-11"} />
+    </header>
   )
 }

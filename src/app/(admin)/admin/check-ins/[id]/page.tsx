@@ -1,6 +1,6 @@
 "use client"
 
-import { ActiveBadge, AdminFields, AdminPlaceholder, AdminSection, formatDateTime } from "@/components/admin/admin-detail"
+import { ActiveBadge, AdminFields, AdminId, AdminPlaceholder, AdminSection, formatDateTime } from "@/components/admin/admin-detail"
 import { AdminPageHeader } from "@/components/admin/admin-page-header"
 import { RecentChanges } from "@/components/admin/changes"
 import { checkInPlanFindOneById } from "@/lib/api/db/api.check-in"
@@ -36,14 +36,14 @@ export default function CheckInPage() {
             [ "Max claims", plan.max_claims ],
             [ "Starts", formatDateTime(plan.starts_at) ],
             [ "Ends", formatDateTime(plan.ends_at) ],
-            [ "ID", <code className={"break-all text-xs text-zinc-400"} key={"id"}>{plan.id}</code> ],
+            [ "ID", <AdminId id={plan.id} key={"id"} /> ],
           ]}
         />
       </div>
 
       <AdminSection title={"Rewards"}>
         {plan.rewards.length === 0
-          ? <p className={"text-sm text-zinc-500"}>This plan gives nothing yet.</p>
+          ? <p className={"text-sm text-muted-foreground"}>This plan gives nothing yet.</p>
           : (
             <AdminFields
               fields={plan.rewards.map((reward, i) => [

@@ -34,7 +34,7 @@ export default function PacksPage() {
             <Link aria-label={pack.name} className={"block"} href={Admin.Packs.Detail(pack.id)} key={pack.id}>
               <PackCard pack={pack} tiltEnabled={false} />
 
-              <p className={"mt-2 text-center text-xs text-zinc-500"}>
+              <p className={"mt-2 text-center text-xs text-muted-foreground"}>
                 {pack.total_cards} {pack.total_cards === 1 ? "card" : "cards"}, {pack.pool_id ? "in a pool" : "not in a pool"}
               </p>
             </Link>

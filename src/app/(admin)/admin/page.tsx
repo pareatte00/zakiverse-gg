@@ -1,5 +1,6 @@
 "use client"
 
+import { AdminLink } from "@/components/admin/admin-detail"
 import { AdminPageHeader } from "@/components/admin/admin-page-header"
 import { RecentChanges } from "@/components/admin/changes"
 import { DashboardStatCard } from "@/components/admin/dashboard-stat-card"
@@ -49,7 +50,7 @@ export default function DashboardPage() {
           <>
             This site shows the game data. To add, change or delete something, ask in your
             {" "}
-            <Link className={"text-amber-400 hover:underline"} href={Admin.ConnectMcp}>connected AI chat</Link>
+            <AdminLink href={Admin.ConnectMcp} label={"connected AI chat"} />
             .
           </>
         )}

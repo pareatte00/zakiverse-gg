@@ -1,7 +1,11 @@
 "use client"
 
-import { GameButton } from "@/components/game/game-button"
-import { Input } from "@/components/ui/input"
+import { Button } from "@/components/ui/button"
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
+import { Pagination, PaginationContent, PaginationItem } from "@/components/ui/pagination"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Skeleton } from "@/components/ui/skeleton"
 import type { AdminList } from "@/lib/hook/use-admin-data"
 import { ChevronLeft, ChevronRight, Search } from "lucide-react"
 import { type ReactNode, useEffect, useState } from "react"
@@ -20,19 +24,20 @@ export function AdminSearch({ list, placeholder }: { list: AdminList<unknown>, p
   }, [ value, applied, setFilters ])
 
   return (
-    <div className={"relative w-full max-w-sm"}>
-      <Search className={"absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500"} />
+    <InputGroup className={"h-10 w-full max-w-sm"}>
+      <InputGroupAddon>
+        <Search />
+      </InputGroupAddon>
 
-      <Input
+      <InputGroupInput
         aria-label={placeholder}
-        className={"h-10 border-zinc-700/60 bg-zinc-800/40 pl-9 text-sm text-zinc-200 placeholder:text-zinc-500"}
         maxLength={100}
         placeholder={placeholder}
         type={"search"}
         value={value}
         onChange={(e) => setValue(e.target.value)}
       />
-    </div>
+    </InputGroup>
   )
 }
 
@@ -43,18 +48,22 @@ interface AdminSelectProps {
   onChange: (value: string) => void
 }
 
+// The value of the "All" option: a select item cannot have an empty one.
+const ALL = "all"
+
 export function AdminSelect({ label, value, options, onChange }: AdminSelectProps) {
   return (
-    <select
-      aria-label={label}
-      className={"h-10 max-w-full rounded-md border border-zinc-700/60 bg-zinc-900 px-3 text-sm text-zinc-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-amber-500"}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-    >
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>{option.label}</option>
-      ))}
-    </select>
+    <Select value={value || ALL} onValueChange={(next) => onChange(next === ALL ? "" : next)}>
+      <SelectTrigger aria-label={label} className={"w-auto max-w-full gap-2"}>
+        <SelectValue />
+      </SelectTrigger>
+
+      <SelectContent>
+        {options.map((option) => (
+          <SelectItem key={option.value} value={option.value || ALL}>{option.label}</SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   )
 }
 
@@ -72,15 +81,26 @@ export function AdminListBody({ list, noun, plural = `${noun}s`, skeleton, child
 
   if (list.failed) {
     return (
-      <div className={"flex flex-col items-center gap-4 py-16"}>
-        <p className={"text-sm text-zinc-400"}>Could not load the {plural}.</p>
-        <GameButton variant={"ghost"} onClick={list.retry}>Try again</GameButton>
-      </div>
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>Could not load the {plural}</EmptyTitle>
+        </EmptyHeader>
+
+        <EmptyContent>
+          <Button variant={"outline"} onClick={list.retry}>Try again</Button>
+        </EmptyContent>
+      </Empty>
     )
   }
 
   if (list.items.length === 0) {
-    return <p className={"py-16 text-center text-sm text-zinc-500"}>No {plural} found.</p>
+    return (
+      <Empty>
+        <EmptyHeader>
+          <EmptyDescription>No {plural} found.</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    )
   }
 
   return (
@@ -88,20 +108,26 @@ export function AdminListBody({ list, noun, plural = `${noun}s`, skeleton, child
       <div className={"mt-5"}>{children}</div>
 
       <div className={"mt-6 flex flex-wrap items-center justify-between gap-3"}>
-        <p className={"text-xs text-zinc-500"}>{list.total.toLocaleString("en-US")} {list.total === 1 ? noun : plural}</p>
+        <p className={"text-xs text-muted-foreground"}>{list.total.toLocaleString("en-US")} {list.total === 1 ? noun : plural}</p>
 
         {list.totalPages > 1 && (
-          <div className={"flex items-center gap-2"}>
-            <GameButton aria-label={"Previous page"} disabled={list.page <= 1} variant={"ghost"} onClick={() => list.setPage(list.page - 1)}>
-              <ChevronLeft className={"h-4 w-4"} />
-            </GameButton>
+          <Pagination className={"mx-0 w-auto"}>
+            <PaginationContent>
+              <PaginationItem>
+                <Button aria-label={"Previous page"} disabled={list.page <= 1} size={"icon"} variant={"outline"} onClick={() => list.setPage(list.page - 1)}>
+                  <ChevronLeft />
+                </Button>
+              </PaginationItem>
 
-            <span className={"px-1 text-xs text-zinc-400"}>{list.page} / {list.totalPages}</span>
+              <PaginationItem className={"px-2 text-xs text-muted-foreground"}>{list.page} / {list.totalPages}</PaginationItem>
 
-            <GameButton aria-label={"Next page"} disabled={list.page >= list.totalPages} variant={"ghost"} onClick={() => list.setPage(list.page + 1)}>
-              <ChevronRight className={"h-4 w-4"} />
-            </GameButton>
-          </div>
+              <PaginationItem>
+                <Button aria-label={"Next page"} disabled={list.page >= list.totalPages} size={"icon"} variant={"outline"} onClick={() => list.setPage(list.page + 1)}>
+                  <ChevronRight />
+                </Button>
+              </PaginationItem>
+            </PaginationContent>
+          </Pagination>
         )}
       </div>
     </>
@@ -111,9 +137,7 @@ export function AdminListBody({ list, noun, plural = `${noun}s`, skeleton, child
 export function RowsSkeleton() {
   return (
     <div className={"space-y-2"}>
-      {Array.from({ length: 6 }).map((_, i) => (
-        <div className={"h-14 animate-pulse rounded-lg bg-zinc-800/40"} key={i} />
-      ))}
+      {Array.from({ length: 6 }).map((_, i) => <Skeleton className={"h-14"} key={i} />)}
     </div>
   )
 }
@@ -121,9 +145,7 @@ export function RowsSkeleton() {
 export function GridSkeleton() {
   return (
     <div className={"grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-4"}>
-      {Array.from({ length: 10 }).map((_, i) => (
-        <div className={"aspect-[2/3] animate-pulse rounded-xl bg-zinc-800/40"} key={i} />
-      ))}
+      {Array.from({ length: 10 }).map((_, i) => <Skeleton className={"aspect-[2/3]"} key={i} />)}
     </div>
   )
 }

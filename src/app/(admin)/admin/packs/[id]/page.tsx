@@ -1,16 +1,18 @@
 "use client"
 
-import { AdminFields, AdminLink, AdminPlaceholder, AdminSection } from "@/components/admin/admin-detail"
+import { AdminFields, AdminId, AdminLink, AdminPlaceholder, AdminSection } from "@/components/admin/admin-detail"
 import { AdminPageHeader } from "@/components/admin/admin-page-header"
 import { CardGrid, type GridCard } from "@/components/admin/card-grid"
 import { RecentChanges } from "@/components/admin/changes"
 import type { Rarity } from "@/components/game/game-card"
 import { PackCard } from "@/components/game/pack-card"
+import { Card } from "@/components/ui/card"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { packAdminFindOneById, type PackCardPayload } from "@/lib/api/db/api.pack"
 import { RARITIES, RARITY_COLORS } from "@/lib/const/const.rarity"
 import { Admin } from "@/lib/const/const.url"
 import { useAdminItem } from "@/lib/hook/use-admin-data"
-import Link from "next/link"
+import { cn } from "@/lib/utils"
 import { useParams } from "next/navigation"
 
 const BACK = { href: Admin.Packs.List, label: "Packs" }
@@ -49,33 +51,33 @@ export default function PackPage() {
         </div>
 
         <div className={"min-w-0 space-y-6"}>
-          <div className={"overflow-x-auto rounded-xl border border-zinc-800/60 bg-zinc-900/60"}>
-            <table className={"w-full text-sm"}>
-              <thead className={"text-left text-xs text-zinc-500"}>
-                <tr>
-                  <th className={"px-4 py-2.5 font-medium"}>Rarity</th>
-                  <th className={"px-4 py-2.5 text-right font-medium"}>Chance</th>
-                  <th className={"px-4 py-2.5 text-right font-medium"}>Cards</th>
-                  <th className={"px-4 py-2.5 text-right font-medium"}>Guaranteed by</th>
-                </tr>
-              </thead>
+          <Card className={"overflow-hidden"}>
+            <Table className={"max-sm:[&_td]:px-2.5 max-sm:[&_th]:px-2.5"}>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Rarity</TableHead>
+                  <TableHead className={"text-right"}>Chance</TableHead>
+                  <TableHead className={"text-right"}>Cards</TableHead>
+                  <TableHead className={"text-right"}>Guaranteed by</TableHead>
+                </TableRow>
+              </TableHeader>
 
-              <tbody className={"divide-y divide-zinc-800/60 border-t border-zinc-800/60"}>
+              <TableBody>
                 {groups.map(({ rarity, cards: inRarity }) => {
                   const pity = pack.config.pity?.[rarity]
 
                   return (
-                    <tr key={rarity}>
-                      <td className={`px-4 py-2.5 ${RARITY_COLORS[rarity].text}`}>{RARITY_COLORS[rarity].label}</td>
-                      <td className={"px-4 py-2.5 text-right tabular-nums text-zinc-200"}>{pack.config.rarity_rates[rarity] ?? 0}%</td>
-                      <td className={"px-4 py-2.5 text-right tabular-nums text-zinc-200"}>{inRarity.length}</td>
-                      <td className={"px-4 py-2.5 text-right tabular-nums text-zinc-400"}>{pity ? `${pity} pulls` : "No"}</td>
-                    </tr>
+                    <TableRow className={"tabular-nums"} key={rarity}>
+                      <TableCell className={cn("py-2.5", RARITY_COLORS[rarity].text)}>{RARITY_COLORS[rarity].label}</TableCell>
+                      <TableCell className={"py-2.5 text-right"}>{pack.config.rarity_rates[rarity] ?? 0}%</TableCell>
+                      <TableCell className={"py-2.5 text-right"}>{inRarity.length}</TableCell>
+                      <TableCell className={"py-2.5 text-right text-muted-foreground"}>{pity ? `${pity} cards` : "No"}</TableCell>
+                    </TableRow>
                   )
                 })}
-              </tbody>
-            </table>
-          </div>
+              </TableBody>
+            </Table>
+          </Card>
 
           <AdminFields
             fields={[
@@ -84,12 +86,12 @@ export default function PackPage() {
               [
                 "Pool",
                 pack.pool_id
-                  ? <Link className={"text-amber-400 hover:underline"} href={Admin.Pools.Detail(pack.pool_id)} key={"pool"}>Open its pool</Link>
+                  ? <AdminLink href={Admin.Pools.Detail(pack.pool_id)} key={"pool"} label={"Open its pool"} />
                   : "Not in a pool, so players cannot open it",
               ],
               [ "Image", <AdminLink href={pack.image} key={"image"} /> ],
               [ "Name image", pack.name_image ? <AdminLink href={pack.name_image} key={"name_image"} /> : "None" ],
-              [ "ID", <code className={"break-all text-xs text-zinc-400"} key={"id"}>{pack.id}</code> ],
+              [ "ID", <AdminId id={pack.id} key={"id"} /> ],
             ]}
           />
         </div>
@@ -97,7 +99,7 @@ export default function PackPage() {
 
       {cards.length === 0 && (
         <AdminSection title={"Cards"}>
-          <p className={"text-sm text-zinc-500"}>This pack has no cards yet.</p>
+          <p className={"text-sm text-muted-foreground"}>This pack has no cards yet.</p>
         </AdminSection>
       )}
 

@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 "use client"
 
-import { AdminFields, AdminLink, AdminPlaceholder, AdminSection } from "@/components/admin/admin-detail"
+import { AdminFields, AdminId, AdminLink, AdminPlaceholder, AdminSection } from "@/components/admin/admin-detail"
 import { AdminPageHeader } from "@/components/admin/admin-page-header"
 import { RelatedCards } from "@/components/admin/card-grid"
 import { RecentChanges } from "@/components/admin/changes"
@@ -30,7 +30,7 @@ export default function AnimePage() {
             fields={[
               [ "Synopsis", anime.synopsis || "None" ],
               [ "MyAnimeList", <AdminLink href={`https://myanimelist.net/anime/${anime.mal_id}`} key={"mal"} label={`#${anime.mal_id}`} /> ],
-              [ "ID", <code className={"break-all text-xs text-zinc-400"} key={"id"}>{anime.id}</code> ],
+              [ "ID", <AdminId id={anime.id} key={"id"} /> ],
             ]}
           />
         </div>

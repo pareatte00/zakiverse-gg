@@ -51,7 +51,7 @@ export function CardGrid({ cards }: { cards: GridCard[] }) {
             tag={card.tag ?? undefined}
           />
 
-          {card.note && <p className={"mt-2 text-center text-xs text-zinc-500"}>{card.note}</p>}
+          {card.note && <p className={"mt-2 text-center text-xs text-muted-foreground"}>{card.note}</p>}
         </Link>
       ))}
     </div>
