@@ -592,7 +592,7 @@ export function PackCard({ actions, highestRarity, isTearing = false, onClick, o
             {/* Top-right: Info button */}
             {onInfo && (
               <GameButton
-                className={"absolute z-10 !min-w-0 !p-0"}
+                className={"absolute z-10 !min-w-0 rounded-lg !p-0"}
                 style={{
                   top:    "3cqw",
                   right:  "3cqw",

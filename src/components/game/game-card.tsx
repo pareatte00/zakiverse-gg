@@ -165,9 +165,9 @@ function SlidingText({ children, className, containerClassName, hovered, style }
   const shouldSlide = hovered && slideDistance > 0
 
   return (
-    <span className={cn("overflow-hidden", containerClassName)} ref={containerRef}>
+    <span className={cn("flex overflow-hidden", containerClassName)} ref={containerRef}>
       <span
-        className={cn("inline-block whitespace-nowrap", className)}
+        className={cn("shrink-0 whitespace-nowrap", className)}
         ref={textRef}
         style={{
           ...style,
@@ -479,19 +479,21 @@ export function GameCard({ name, anime, image, backgroundImage, event: eventName
               {/* Under the info overlay, so the line fades out toward the name */}
               {event && <EventFrame event={event} />}
 
-              {/* Info overlay */}
+              {/* Info overlay, bottom up: anime, name, tag. The fade is shorter without a tag */}
               <div
                 className={"relative pointer-events-none absolute inset-x-0 bottom-[50cqw]!"}
                 style={{
                   height:     "35%",
-                  background: "linear-gradient(to top, rgba(12,10,9,0.95) 0%, rgba(12,10,9,0.75) 45%, transparent 100%)",
+                  background: tag
+                    ? "linear-gradient(to top, rgba(12,10,9,0.95) 0%, rgba(12,10,9,0.75) 45%, transparent 100%)"
+                    : "linear-gradient(to top, rgba(12,10,9,0.95) 0%, rgba(12,10,9,0.75) 38%, transparent 85%)",
                 }}
               >
                 <SlidingText
                   className={cn("font-semibold leading-tight", config.nameColor)}
                   containerClassName={cn(
                     "absolute left-[5cqw] right-[5cqw]",
-                    "bottom-[21cqw]",
+                    anime ? "bottom-[16cqw]" : "bottom-[8cqw]",
                   )}
                   hovered={hovered}
                   style={{
@@ -504,8 +506,8 @@ export function GameCard({ name, anime, image, backgroundImage, event: eventName
 
                 {anime && (
                   <SlidingText
-                    className={"text-stone-500 italic leading-none"}
-                    containerClassName={"absolute left-[5cqw] right-[5cqw] bottom-[13cqw]"}
+                    className={"text-stone-400 italic leading-tight"}
+                    containerClassName={"absolute left-[5cqw] right-[5cqw] bottom-[8cqw]"}
                     hovered={hovered}
                     style={{ fontSize: "6cqw" }}
                   >
@@ -513,14 +515,14 @@ export function GameCard({ name, anime, image, backgroundImage, event: eventName
                   </SlidingText>
                 )}
 
-                {/* Tag badge — just above name */}
+                {/* Tag badge, just above the name. Drawn at 4x and scaled down: browsers place text this small on whole pixels, which left it off-centre */}
                 {tag && (
                   <Badge
                     className={cn(
-                      "absolute left-[5cqw] border px-[3cqw] py-[1cqw] leading-none backdrop-blur-sm",
+                      "absolute left-[5cqw] w-max origin-bottom-left scale-25 whitespace-nowrap border-4 px-[12cqw] pb-[calc(4cqw+1.5px)] pt-[calc(4cqw-1.5px)] leading-none backdrop-blur-2xl",
                       event ? [ "capitalize", EVENTS[event].badge ] : [ TAG_COLORS[rarity].bg, TAG_COLORS[rarity].text, TAG_COLORS[rarity].border ],
                     )}
-                    style={{ fontSize: "4.5cqw", bottom: tag && anime ? "5cqw" : "17cqw" }}
+                    style={{ fontSize: "18cqw", bottom: anime ? "27.5cqw" : "19.5cqw" }}
                   >
                     {tag}
                   </Badge>

@@ -539,7 +539,7 @@ function PoolSection({ pool, onPackClick, onInfo }: PoolSectionProps) {
               <div className={"absolute inset-0 bg-gradient-to-r from-stone-950/90 via-stone-950/70 to-stone-950/90"} />
             </>
           )
-          : <div className={"absolute inset-0 bg-stone-900/60"} />}
+          : null}
 
         <div className={"relative px-5 py-4"}>
           {/* Name with asymmetric lines */}

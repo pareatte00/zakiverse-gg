@@ -263,7 +263,7 @@ export default function CollectionPage() {
   return (
     <div className={"flex min-h-full"}>
       {/* ── Left sidebar ── */}
-      <div className={"-mt-20 w-14 shrink-0 pt-20 bg-gradient-to-b from-stone-950 from-60% to-transparent"}>
+      <div className={"-mt-20 w-14 shrink-0 pt-20 border-r border-white/5 bg-stone-950/45"}>
         <div className={"sticky top-0 flex flex-col items-center gap-1.5 px-1.5 pt-3"}>
           {/* Tab toggles */}
           {([ "cards", "packs" ] as const).map((t) => {
@@ -487,7 +487,7 @@ export default function CollectionPage() {
                     <div className={"grid grid-cols-3 gap-2"}>
                       {cards.map((card) => (
                         <div
-                          className={cn(!card.is_owned && "pointer-events-none grayscale opacity-40")}
+                          className={cn(!card.is_owned && "pointer-events-none brightness-[0.45] grayscale")}
                           key={card.id}
                         >
                           <GameCard
@@ -566,7 +566,7 @@ export default function CollectionPage() {
                         <div className={"grid grid-cols-3 gap-2"}>
                           {filteredPackCards.map((card) => (
                             <div
-                              className={cn(!card.is_owned && "pointer-events-none grayscale opacity-40")}
+                              className={cn(!card.is_owned && "pointer-events-none brightness-[0.45] grayscale")}
                               key={card.id}
                             >
                               <GameCard

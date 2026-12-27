@@ -6,10 +6,10 @@ type GameButtonVariant = "default" | "ghost" | "amber" | "discord" | "danger"
 
 const VARIANT_STYLES: Record<GameButtonVariant, { layout: string, base: string, shadow: string, hoverShadow: string }> = {
   default: {
-    layout:      "rounded-lg px-6 py-4 font-semibold",
+    layout:      "rounded-2xl px-6 py-4 font-semibold",
     base:        "bg-stone-700 text-stone-100",
-    shadow:      "shadow-[0_4px_0_0_rgba(87,83,78,0.9)]",
-    hoverShadow: "hover:shadow-[0_4px_0_0_rgba(87,83,78,0.9),0_8px_16px_rgba(0,0,0,0.2)]",
+    shadow:      "shadow-[0_4px_0_0_rgba(41,37,36,0.9)]",
+    hoverShadow: "hover:shadow-[0_4px_0_0_rgba(41,37,36,0.9),0_8px_16px_rgba(0,0,0,0.2)]",
   },
   ghost: {
     layout:      "rounded-lg px-3 py-2 text-sm font-normal",
@@ -31,9 +31,9 @@ const VARIANT_STYLES: Record<GameButtonVariant, { layout: string, base: string, 
   },
   danger: {
     layout:      "rounded-2xl px-6 py-4 font-semibold",
-    base:        "bg-red-400/20 text-red-300",
-    shadow:      "shadow-[0_4px_0_0_rgba(127,29,29,0.5)]",
-    hoverShadow: "hover:shadow-[0_4px_0_0_rgba(127,29,29,0.5),0_8px_16px_rgba(248,113,113,0.15)]",
+    base:        "bg-[#482b29] text-red-300",
+    shadow:      "shadow-[0_4px_0_0_#4e1b1a]",
+    hoverShadow: "hover:shadow-[0_4px_0_0_#4e1b1a,0_8px_16px_rgba(248,113,113,0.15)]",
   },
 }
 

@@ -212,11 +212,78 @@ summary {
   cursor: pointer;
 }
 
+/* Moving background of the player app, see game-backdrop.tsx */
+.game-backdrop-light {
+  position: absolute;
+  width: 460px;
+  height: 460px;
+  border-radius: 9999px;
+  animation: game-backdrop-drift 26s ease-in-out infinite alternate;
+}
+.game-backdrop-light-amber {
+  top: -190px;
+  left: -130px;
+  background: radial-gradient(closest-side, rgb(245 158 11 / 0.34), transparent);
+  --to: 190px, 60px;
+}
+.game-backdrop-light-violet {
+  bottom: -190px;
+  right: -150px;
+  background: radial-gradient(closest-side, rgb(168 85 247 / 0.36), transparent);
+  animation-duration: 32s;
+  --to: -200px, -50px;
+}
+.game-backdrop-light-teal {
+  bottom: -230px;
+  left: -200px;
+  background: radial-gradient(closest-side, rgb(34 211 238 / 0.24), transparent);
+  animation-duration: 38s;
+  --to: 140px, -90px;
+}
+.game-backdrop-dots {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgb(255 255 255 / 0.09) 1px, transparent 1.4px);
+  background-size: 12px 12px;
+}
+.game-backdrop-diamond {
+  position: absolute;
+  top: 100%;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+  background: color-mix(in srgb, currentColor 22%, transparent);
+  opacity: 0.45;
+  animation: game-backdrop-rise linear infinite;
+}
+
+@keyframes game-backdrop-drift {
+  to {
+    transform: translate(var(--to));
+  }
+}
+@keyframes game-backdrop-rise {
+  from {
+    transform: translate(0, 40px) rotate(45deg);
+  }
+  to {
+    transform: translate(var(--drift), calc(-100vh - 80px)) rotate(45deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-backdrop-light {
+    animation: none;
+  }
+  .game-backdrop-diamond {
+    display: none;
+  }
+}
+
 /* Floating glass bars of the player app */
 .glass-island {
   border-radius: 9999px;
   border: 1px solid rgb(255 255 255 / 0.14);
-  background: linear-gradient(180deg, rgb(68 64 60 / 0.5), rgb(28 25 23 / 0.62));
+  background: linear-gradient(180deg, rgb(87 83 78 / 0.32), rgb(28 25 23 / 0.46));
   backdrop-filter: blur(18px) saturate(180%);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.2),
@@ -226,12 +293,12 @@ summary {
 
 /* The selected tab: a brighter piece of glass that slides between tabs */
 .glass-island-thumb {
-  background: rgb(255 255 255 / 0.14);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25);
+  border: 1px solid rgb(255 255 255 / 0.32);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.07));
 }
 .glass-island-thumb-gold {
-  background: rgb(245 158 11 / 0.24);
-  box-shadow: inset 0 1px 0 rgb(253 230 138 / 0.35);
+  border-color: rgb(253 230 138 / 0.45);
+  background: linear-gradient(180deg, rgb(245 158 11 / 0.32), rgb(245 158 11 / 0.16));
 }
 
 @media (prefers-reduced-transparency: reduce) {
