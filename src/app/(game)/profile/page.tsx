@@ -11,7 +11,7 @@ import { useRouter } from "next/navigation"
 export default function ProfilePage() {
   const router = useRouter()
   const { user } = useUser()
-  const isAdmin = user?.role === "admin"
+  const isAdmin = user?.role === "super_admin"
 
   async function handleLogout() {
     await clearSession()
