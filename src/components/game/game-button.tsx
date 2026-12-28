@@ -2,35 +2,29 @@ import { cn } from "@/lib/utils"
 import { Slot } from "@radix-ui/react-slot"
 import { type ButtonHTMLAttributes, forwardRef } from "react"
 
-type GameButtonVariant = "default" | "ghost" | "amber" | "discord" | "danger"
+type GameButtonVariant = "default" | "ghost" | "amber" | "danger"
 
 const VARIANT_STYLES: Record<GameButtonVariant, { layout: string, base: string, shadow: string, hoverShadow: string }> = {
   default: {
-    layout:      "rounded-2xl px-6 py-4 font-semibold",
+    layout:      "rounded-full px-6 py-4 font-semibold",
     base:        "bg-stone-700 text-stone-100",
     shadow:      "shadow-[0_4px_0_0_rgba(41,37,36,0.9)]",
     hoverShadow: "hover:shadow-[0_4px_0_0_rgba(41,37,36,0.9),0_8px_16px_rgba(0,0,0,0.2)]",
   },
   ghost: {
-    layout:      "rounded-lg px-3 py-2 text-sm font-normal",
+    layout:      "rounded-full px-4 py-2 text-[0.9375rem]/5 font-normal",
     base:        "border border-zinc-700/50 bg-zinc-800/60 text-zinc-400",
     shadow:      "shadow-[0_4px_0_0_rgba(63,63,70,0.7)]",
     hoverShadow: "hover:text-zinc-200 hover:shadow-[0_4px_0_0_rgba(63,63,70,0.7),0_8px_16px_rgba(0,0,0,0.15)]",
   },
   amber: {
-    layout:      "rounded-lg px-3 py-2.5 text-sm font-semibold",
+    layout:      "rounded-full px-4 py-2.5 text-[0.9375rem]/5 font-semibold",
     base:        "bg-amber-500/10 text-amber-400",
     shadow:      "shadow-[0_4px_0_0_rgba(120,53,15,0.4)]",
     hoverShadow: "hover:bg-amber-500/15 hover:text-amber-300 hover:shadow-[0_4px_0_0_rgba(120,53,15,0.4),0_8px_16px_rgba(245,158,11,0.1)]",
   },
-  discord: {
-    layout:      "rounded-2xl px-6 py-4 font-semibold",
-    base:        "bg-[#5865F2] text-white",
-    shadow:      "shadow-[0_4px_0_0_#4752C4]",
-    hoverShadow: "hover:shadow-[0_4px_0_0_#4752C4,0_8px_16px_rgba(88,101,242,0.3)]",
-  },
   danger: {
-    layout:      "rounded-2xl px-6 py-4 font-semibold",
+    layout:      "rounded-full px-6 py-4 font-semibold",
     base:        "bg-[#482b29] text-red-300",
     shadow:      "shadow-[0_4px_0_0_#4e1b1a]",
     hoverShadow: "hover:shadow-[0_4px_0_0_#4e1b1a,0_8px_16px_rgba(248,113,113,0.15)]",

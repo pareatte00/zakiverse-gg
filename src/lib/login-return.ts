@@ -2,10 +2,10 @@ import { Admin } from "@/lib/const/const.url"
 
 const KEY = "zakiverse_login_return"
 
-// Only the Connect AI page asks to come back after login; anything else is ignored
+// Only the admin side asks to come back after login; anything else is ignored
 // so a crafted link cannot send a fresh login somewhere unexpected.
 function isAllowed(path: string | null): path is string {
-  return !!path && path.startsWith(`${Admin.ConnectMcp}?request=`)
+  return path === Admin.Dashboard || !!path?.startsWith(`${Admin.ConnectMcp}?request=`)
 }
 
 export function rememberLoginReturn(path: string | null) {

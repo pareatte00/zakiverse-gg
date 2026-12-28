@@ -1,5 +1,4 @@
 import "server-only"
-
 import { Env } from "@/lib/const/const.env"
 import { type App, cert, getApps, initializeApp } from "firebase-admin/app"
 import { getAuth } from "firebase-admin/auth"

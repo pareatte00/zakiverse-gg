@@ -1,12 +1,17 @@
+/* eslint-disable @next/next/no-img-element */
 "use client"
 
+import { CardBack } from "@/components/game/card-back"
+import { CoinPill, MAX_CARD_LEVEL, NewPill, SpinBack } from "@/components/game/card-level"
 import { GameCard } from "@/components/game/game-card"
 import { useGameSound } from "@/lib/hook/use-game-sound"
+import { cn } from "@/lib/utils"
 import type { SoundId } from "@/lib/sound/sound-manager"
 import { type PanInfo, motion, useMotionValue, useSpring, useTransform } from "framer-motion"
 import { useCallback, useEffect, useRef, useState } from "react"
+import { LevelLadder } from "./level-ladder"
 import { PARTICLE_PRESETS } from "./particles"
-import type { EnrichedPulledCard } from "./use-pack-opening"
+import { type EnrichedPulledCard, pulledLevel } from "./use-pack-opening"
 
 const KEYFRAMES = `
 @keyframes sparkle-shimmer {
@@ -134,6 +139,8 @@ export function CardReveal({ card, index, total, nextCardRarity, onAdvance, onSk
   const dragClamp = cardWidth * (dragClamp_CQW / 100)
   const remaining = total - index
   const [ subPhase, setSubPhase ] = useState<RevealSubPhase>("covered")
+  // The spin to the top level starts while the cover still fades.
+  const isMaxed = subPhase !== "covered" && card.level_up?.new_level === MAX_CARD_LEVEL
   const config = RARITY_REVEAL_CONFIG[card.rarity] ?? RARITY_REVEAL_CONFIG.common
   const advancedRef = useRef(false)
   const rawOffsetRef = useRef(0)
@@ -265,7 +272,7 @@ export function CardReveal({ card, index, total, nextCardRarity, onAdvance, onSk
 
           return (
             <motion.div
-              className={"absolute inset-0 overflow-hidden border-2 border-stone-700/60"}
+              className={"absolute inset-0 overflow-hidden border-2 border-stone-700/60 corner-round"}
               style={{
                 borderRadius: cardRadius,
                 opacity:      nextCardOpacity,
@@ -283,7 +290,7 @@ export function CardReveal({ card, index, total, nextCardRarity, onAdvance, onSk
 
         {/* Active card — swipeable after reveal */}
         <motion.div
-          className={"absolute inset-0"}
+          className={"absolute inset-0 z-10"}
           style={{
             x:           dragVisualX,
             y:           dragVisualY,
@@ -295,15 +302,17 @@ export function CardReveal({ card, index, total, nextCardRarity, onAdvance, onSk
           onPan={handlePan}
           onPanEnd={handlePanEnd}
         >
-          <div className={"relative h-full w-full"}>
+          <div className={cn("relative h-full w-full", isMaxed && "card-max-spin")}>
             {/* Actual card — hidden during covered, fades in on dissolve */}
             <div
               style={{
-                opacity:    subPhase === "covered" ? 0 : 1,
-                transition: `opacity ${config.dissolveMs}ms ease-out`,
+                backfaceVisibility: isMaxed ? "hidden" : undefined,
+                opacity:            subPhase === "covered" ? 0 : 1,
+                transition:         `opacity ${config.dissolveMs}ms ease-out`,
               }}
             >
               <GameCard
+                isLevelBig
                 noModal
                 anime={card.anime_title}
                 backgroundImage={card.background_image}
@@ -313,12 +322,25 @@ export function CardReveal({ card, index, total, nextCardRarity, onAdvance, onSk
                 rarity={card.rarity}
                 tag={card.tag_name ?? undefined}
                 tiltDelay={1000}
+                {...pulledLevel(card, isMaxed || subPhase === "revealed")}
               />
             </div>
 
+            {/* What shows next, loaded while the card is still covered */}
+            {subPhase === "covered" && (card.level_up || card.is_new || !!card.coins_gained) && (
+              <span aria-hidden className={"pointer-events-none absolute inset-0 opacity-0"}>
+                {Array.from({ length: MAX_CARD_LEVEL }, (_, i) => <img alt={""} className={"absolute h-8 w-8"} key={i} src={`/nav/level-${i + 1}.svg`} />)}
+                {card.level_up?.new_level === MAX_CARD_LEVEL && <CardBack />}
+              </span>
+            )}
+
+            {isMaxed && <SpinBack radius={cardRadius} />}
+            {subPhase === "revealed" && card.is_new && <NewPill />}
+            {subPhase === "revealed" && !!card.coins_gained && <CoinPill coins={card.coins_gained} />}
+
             {/* Sparkle overlay — covers card, then dissolves */}
             <div
-              className={"pointer-events-none absolute inset-0 z-10 overflow-hidden"}
+              className={"pointer-events-none absolute inset-0 z-10 overflow-hidden corner-round"}
               style={{
                 borderRadius:   cardRadius,
                 background:     config.overlayGradient,
@@ -350,7 +372,7 @@ export function CardReveal({ card, index, total, nextCardRarity, onAdvance, onSk
 
               return (
                 <div
-                  className={"pointer-events-none absolute z-[11]"}
+                  className={"pointer-events-none absolute z-[11] corner-round"}
                   key={i}
                   style={{
                     inset:                 "-2px",
@@ -371,7 +393,7 @@ export function CardReveal({ card, index, total, nextCardRarity, onAdvance, onSk
             {/* Flash when rings finish converging */}
             {subPhase === "dissolving" && config.rings && (
               <div
-                className={"pointer-events-none absolute inset-0 z-[12]"}
+                className={"pointer-events-none absolute inset-0 z-[12] corner-round"}
                 style={{
                   borderRadius: cardRadius,
                   background:   "radial-gradient(ellipse at center, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0) 70%)",
@@ -383,9 +405,18 @@ export function CardReveal({ card, index, total, nextCardRarity, onAdvance, onSk
           </div>
         </motion.div>
 
+        {(isMaxed || subPhase === "revealed") && (card.level_up || card.is_new || !!card.coins_gained) && (
+          <LevelLadder
+            delay={isMaxed ? 1 : 0.2}
+            from={card.level_up?.old_level ?? (card.coins_gained ? MAX_CARD_LEVEL : 0)}
+            key={index}
+            to={card.level_up?.new_level ?? (card.coins_gained ? MAX_CARD_LEVEL : 1)}
+          />
+        )}
+
         {/* Swipe hint — positioned below card */}
         <p
-          className={"w-[200px] text-center absolute left-1/2 -translate-x-1/2 select-none text-xs text-stone-600"}
+          className={"w-[240px] text-center absolute left-1/2 -translate-x-1/2 select-none text-[0.8125rem]/4.5 text-stone-400"}
           style={{ top: cardHeight + 16 }}
         >
           {subPhase === "revealed" ? "← Swipe or tap to continue →" : "\u00A0"}
@@ -394,10 +425,10 @@ export function CardReveal({ card, index, total, nextCardRarity, onAdvance, onSk
         {/* Skip hint — positioned above card */}
         {subPhase === "revealed" && remaining > 1 && (
           <p
-            className={"absolute left-1/2 -translate-x-1/2 select-none text-xs text-stone-600"}
+            className={"absolute left-1/2 -translate-x-1/2 select-none text-[0.8125rem]/4.5 text-stone-400"}
             style={{ top: -32 }}
           >
-            ↑ Swipe up to skip all
+            ↑ Swipe up to skip
           </p>
         )}
       </div>

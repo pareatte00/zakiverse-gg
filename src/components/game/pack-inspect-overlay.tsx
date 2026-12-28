@@ -1,18 +1,23 @@
 "use client"
 
 import type { Rarity } from "@/components/game/game-card"
+import { GameLoader } from "@/components/game/game-loader"
 import { PackCard } from "@/components/game/pack-card"
-import type { EnrichedPulledCard } from "@/components/game/pack-opening/use-pack-opening"
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import type { PackPayload, PityInfoPayload, PullHistoryPayload, PullMode } from "@/lib/api/db/api.pack"
+import { PackPrice } from "@/components/game/pack-price"
+import { PackStatsPanel } from "@/components/game/pack-stats-panel"
+import { enrichCard, type EnrichedPulledCard } from "@/components/game/pack-opening/use-pack-opening"
+import { type PackRun, RunBar } from "@/components/game/pack-opening/run-bar"
+import { useChallenges } from "@/components/provider/ChallengeProvider"
+import { useUser } from "@/components/provider/UserProvider"
+import type { PackCount, PackPayload, PityInfoPayload, PullHistoryPayload } from "@/lib/api/db/api.pack"
 import { packGetPityInfo, packGetPullHistory, packPull } from "@/lib/api/db/api.pack"
-import { RARITIES, RARITY_COLORS } from "@/lib/const/const.rarity"
+import { RARITIES } from "@/lib/const/const.rarity"
 import { useGameSound } from "@/lib/hook/use-game-sound"
 import { cn } from "@/lib/utils"
 import type { MotionValue } from "framer-motion"
 import { motion, useMotionValue, useSpring, useTransform } from "framer-motion"
-import { Loader2, ScrollText } from "lucide-react"
-import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react"
+import Image from "next/image"
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react"
 
 /* ── Constants ── */
 
@@ -45,32 +50,9 @@ const SEAL_CQW = 18.5
 const SEAL_CENTER_PCT = (SEAL_CQW / 2) / PACK_CQW_TOTAL // ~4.8%
 const ZOOM_SCALE_MAX = 2.8
 const LOCK_THRESHOLD_VH = 0.08
-const RARITY_BAR_BG: Record<string, string> = {
-  common:    "bg-stone-500",
-  rare:      "bg-blue-500",
-  epic:      "bg-purple-500",
-  legendary: "bg-amber-500",
-  prismatic: "bg-cyan-400",
-}
 const HISTORY_LIMIT = 20
 
-function timeAgo(dateStr: string): string {
-  const diff = Date.now() - new Date(dateStr).getTime()
-  const mins = Math.floor(diff / 60000)
-
-  if (mins < 1) return "just now"
-  if (mins < 60) return `${mins}m ago`
-
-  const hours = Math.floor(mins / 60)
-
-  if (hours < 24) return `${hours}h ago`
-
-  const days = Math.floor(hours / 24)
-
-  return `${days}d ago`
-}
-
-function calcPackWidth() {
+export function calcPackWidth() {
   if (typeof window === "undefined") return PACK_MAX_WIDTH
 
   const fromWidth = window.innerWidth * PACK_WIDTH_VW / 100
@@ -87,34 +69,39 @@ type InspectPhase = "inspect" | "selected" | "waiting" | "zooming" | "tearing" |
 
 interface InspectState {
   phase:         InspectPhase
-  selectedMode:  PullMode | null
+  selectedPacks: PackCount | null
   cards:         EnrichedPulledCard[] | null
   highestRarity: Rarity | null
   error:         string | null
 }
 
 type InspectAction =
-  | { type: "SELECT_MODE", mode: PullMode }
+  | { type: "SELECT_PACKS", packs: PackCount }
   | { type: "SPRING_DONE" }
   | { type: "API_LOADED", cards: EnrichedPulledCard[], highestRarity: Rarity }
   | { type: "API_ERROR", error: string }
   | { type: "ZOOM_DONE" }
   | { type: "TEAR_COMPLETE" }
   | { type: "SLIDE_DONE" }
+  | { type: "OPEN_NEXT", cards: EnrichedPulledCard[] }
   | { type: "RESET" }
 
 const INITIAL_INSPECT: InspectState = {
   phase:         "inspect",
-  selectedMode:  null,
+  selectedPacks: null,
   cards:         null,
   highestRarity: null,
   error:         null,
 }
+const bestOf = (cards: EnrichedPulledCard[]) => cards.reduce<Rarity>(
+  (max, { rarity }) => RARITIES.indexOf(rarity) > RARITIES.indexOf(max) ? rarity : max,
+  "common",
+)
 
 function inspectReducer(state: InspectState, action: InspectAction): InspectState {
   switch (action.type) {
-    case "SELECT_MODE":
-      return { ...state, phase: "selected", selectedMode: action.mode }
+    case "SELECT_PACKS":
+      return { ...state, phase: "selected", selectedPacks: action.packs }
 
     case "SPRING_DONE":
       if (state.phase !== "selected") return state
@@ -144,6 +131,9 @@ function inspectReducer(state: InspectState, action: InspectAction): InspectStat
 
       return { ...state, phase: "done" }
 
+    case "OPEN_NEXT":
+      return { ...INITIAL_INSPECT, phase: "zooming", cards: action.cards, highestRarity: bestOf(action.cards) }
+
     case "RESET":
       return { ...INITIAL_INSPECT }
 
@@ -154,46 +144,50 @@ function inspectReducer(state: InspectState, action: InspectAction): InspectStat
 
 /* ── API helper ── */
 
-async function pullAndEnrich(packId: string, mode: PullMode) {
-  const { response, status } = await packPull(packId, mode)
+async function pullAndEnrich(packId: string, packs: PackCount) {
+  const { response, status } = await packPull(packId, packs)
+
+  if (response?.error?.code === "CON-001") throw new Error("Not enough coins.")
 
   if (status >= 400 || !response?.payload?.cards) {
     throw new Error(`Failed to open pack (${status})`)
   }
 
-  const pulled = response.payload.cards
-  const enriched: EnrichedPulledCard[] = pulled.map((pc) => ({
-    card_id:          pc.card_id,
-    rarity:           pc.rarity as Rarity,
-    is_new:           pc.is_new,
-    is_pity:          pc.is_pity,
-    name:             pc.name,
-    image:            pc.image,
-    background_image: pc.config?.background_image,
-    tag_name:         pc.tag_name,
-    event:            pc.event,
-    anime_title:      pc.anime?.title,
-  }))
-  const highestRarity = enriched.reduce<Rarity>(
-    (max, c) => RARITIES.indexOf(c.rarity) > RARITIES.indexOf(max) ? c.rarity : max,
-    "common",
-  )
+  const cards = response.payload.cards.map(enrichCard)
 
-  return { enriched, highestRarity }
+  if (cards.length === 0) throw new Error("No cards were pulled. The pack may be empty.")
+
+  // They come in the order of the packs.
+  const size = Math.ceil(cards.length / packs)
+  const pulled = Array.from({ length: packs }, (_, i) => cards.slice(i * size, (i + 1) * size))
+
+  return { pulled, coin: response.payload.balance.coin }
 }
 
 /* ── Main Component ── */
 
 interface PackInspectOverlayProps {
-  pack:            PackPayload | null
-  skipEntry?:      boolean
-  onOpenWithCards: (mode: PullMode, cards: EnrichedPulledCard[]) => void
-  onClose:         () => void
-  onEntryDone?:    () => void
+  pack:         PackPayload | null
+  skipEntry?:   boolean
+  /** The cards of the next pack of a run, which opens without asking. */
+  nextCards?:   EnrichedPulledCard[]
+  /** Set while more than one pack is being opened. */
+  run?:         PackRun
+  /** The 3D opening is on its way, and goes over the pack as it is. */
+  isHeld?:      boolean
+  onPulled:     (packs: EnrichedPulledCard[][]) => void
+  /** The pack is torn and gone. */
+  onOpened:     () => void
+  onSkipPack:   () => void
+  onClose:      () => void
+  onInfo:       () => void
+  onEntryDone?: () => void
 }
 
-export function PackInspectOverlay({ pack, skipEntry, onOpenWithCards, onClose, onEntryDone }: PackInspectOverlayProps) {
+export function PackInspectOverlay({ pack, skipEntry, nextCards, run, isHeld, onPulled, onOpened, onSkipPack, onClose, onInfo, onEntryDone }: PackInspectOverlayProps) {
   const { play } = useGameSound()
+  const { coin, setCoin } = useUser()
+  const { countTo } = useChallenges()
   const [ state, dispatch ] = useReducer(inspectReducer, INITIAL_INSPECT)
   // ── Responsive pack width ──
   const [ packWidth, setPackWidth ] = useState(calcPackWidth)
@@ -221,7 +215,7 @@ export function PackInspectOverlay({ pack, skipEntry, onOpenWithCards, onClose, 
   // ── Dismiss animation ──
   const [ isDismissing, setIsDismissing ] = useState(false)
   // ── Skip backdrop fade-in when returning from summary ──
-  const skipFadeInRef = useRef(!!skipEntry)
+  const skipFadeInRef = useRef(!!skipEntry || !!nextCards)
   // ── Stats panel ──
   const [ statsOpen, setStatsOpen ] = useState(false)
   const [ pityInfo, setPityInfo ] = useState<PityInfoPayload[]>([])
@@ -229,7 +223,6 @@ export function PackInspectOverlay({ pack, skipEntry, onOpenWithCards, onClose, 
   const [ statsLoading, setStatsLoading ] = useState(false)
   const [ historyPage, setHistoryPage ] = useState(1)
   const [ hasMoreHistory, setHasMoreHistory ] = useState(false)
-  const [ loadingMore, setLoadingMore ] = useState(false)
   const loadStats = useCallback(async (packId: string) => {
     setStatsLoading(true)
     setPityInfo([])
@@ -247,24 +240,27 @@ export function PackInspectOverlay({ pack, skipEntry, onOpenWithCards, onClose, 
     setStatsLoading(false)
   }, [])
   const loadMoreHistory = useCallback(async () => {
-    if (!pack || loadingMore) return
-
-    setLoadingMore(true)
+    if (!pack) return true
 
     const nextPage = historyPage + 1
     const { response } = await packGetPullHistory(pack.id, { page: nextPage, page_size: HISTORY_LIMIT })
+    const pulls = response?.payload
 
-    setPullHistory((prev) => [ ...prev, ...(response?.payload ?? []) ])
+    if (!pulls) return false
+
+    setPullHistory((prev) => [ ...prev, ...pulls ])
     setHistoryPage(nextPage)
     setHasMoreHistory((response?.meta?.page ?? 1) < (response?.meta?.total_pages ?? 1))
-    setLoadingMore(false)
-  }, [ pack, historyPage, loadingMore ])
+
+    return true
+  }, [ pack, historyPage ])
   const handleStatsOpen = useCallback(() => {
     if (!pack) return
 
+    countTo("numbers", 10)
     setStatsOpen(true)
     void loadStats(pack.id)
-  }, [ pack, loadStats ])
+  }, [ countTo, pack, loadStats ])
 
   // ── Reset on pack change (layout to position before paint) ──
   useLayoutEffect(() => {
@@ -278,7 +274,14 @@ export function PackInspectOverlay({ pack, skipEntry, onOpenWithCards, onClose, 
       setIsDragging(false)
       setIsDismissing(false)
 
-      if (skipEntry) {
+      if (nextCards) {
+        skipFadeInRef.current = true
+        apiCalledRef.current = true
+        rawY.set(0)
+        springY.jump(0)
+        dispatch({ type: "OPEN_NEXT", cards: nextCards })
+      }
+      else if (skipEntry) {
         // Returning from summary — just center it, no fade-in
         skipFadeInRef.current = true
         rawY.set(0)
@@ -297,7 +300,7 @@ export function PackInspectOverlay({ pack, skipEntry, onOpenWithCards, onClose, 
         requestAnimationFrame(() => rawY.set(0))
       }
     }
-  }, [ pack, rawY, springY, rawDelta, skipEntry, onEntryDone ])
+  }, [ pack, nextCards, rawY, springY, rawDelta, skipEntry, onEntryDone ])
 
   const threshold = typeof window !== "undefined" ? window.innerHeight * LOCK_THRESHOLD_VH : 300
   // ── Rubber-band ──
@@ -344,11 +347,11 @@ export function PackInspectOverlay({ pack, skipEntry, onOpenWithCards, onClose, 
 
     if (delta <= -threshold) {
       play("pull-select")
-      dispatch({ type: "SELECT_MODE", mode: "single" })
+      dispatch({ type: "SELECT_PACKS", packs: 1 })
     }
     else if (delta >= threshold) {
       play("pull-select")
-      dispatch({ type: "SELECT_MODE", mode: "multi" })
+      dispatch({ type: "SELECT_PACKS", packs: 10 })
     }
 
     rawDelta.set(0)
@@ -363,16 +366,19 @@ export function PackInspectOverlay({ pack, skipEntry, onOpenWithCards, onClose, 
 
     void (async () => {
       try {
-        const { enriched, highestRarity } = await pullAndEnrich(pack.id, state.selectedMode!)
+        const { pulled, coin } = await pullAndEnrich(pack.id, state.selectedPacks!)
 
-        dispatch({ type: "API_LOADED", cards: enriched, highestRarity })
+        setCoin(coin)
+
+        onPulled(pulled)
+        dispatch({ type: "API_LOADED", cards: pulled[0], highestRarity: bestOf(pulled[0]) })
       }
       catch (err) {
         console.error("[pack-inspect] API error:", err)
         dispatch({ type: "API_ERROR", error: err instanceof Error ? err.message : "Something went wrong." })
       }
     })()
-  }, [ state.phase, state.selectedMode, pack ])
+  }, [ state.phase, state.selectedPacks, pack, setCoin, onPulled ])
 
   // ── Spring-back → zooming (or waiting for API) ──
   useEffect(() => {
@@ -392,6 +398,7 @@ export function PackInspectOverlay({ pack, skipEntry, onOpenWithCards, onClose, 
   const handleDismiss = useCallback(() => {
     if (isDismissing) return
 
+    countTo("cold_feet", 10)
     setStatsOpen(false)
     setIsDismissing(true)
 
@@ -405,20 +412,19 @@ export function PackInspectOverlay({ pack, skipEntry, onOpenWithCards, onClose, 
       setIsDismissing(false)
       onClose()
     }, DISMISS_MS)
-  }, [ isDismissing, rawY, onClose ])
+  }, [ countTo, isDismissing, rawY, onClose ])
 
   // ── Done → hand off ──
   useEffect(() => {
-    if (state.phase !== "done" || !state.cards || !state.selectedMode) return
-
-    onOpenWithCards(state.selectedMode, state.cards)
-  }, [ state.phase, state.cards, state.selectedMode, onOpenWithCards ])
+    if (state.phase === "done") onOpened()
+  }, [ state.phase, onOpened ])
 
   if (!pack) return null
 
   const showControls = state.phase === "inspect"
-  const isZoomed = state.phase === "zooming" || state.phase === "tearing" || state.phase === "sliding"
-  const useSpringDrag = state.phase === "inspect" || state.phase === "selected" || state.phase === "waiting"
+  const isWaiting = !!isHeld && state.phase === "zooming"
+  const isZoomed = (state.phase === "zooming" && !isHeld) || state.phase === "tearing" || state.phase === "sliding"
+  const useSpringDrag = state.phase === "inspect" || state.phase === "selected" || state.phase === "waiting" || isWaiting
   // Dynamic zoom: fit zoomed pack within viewport (leave 8% padding each side)
   const vw = typeof window !== "undefined" ? window.innerWidth : 400
   const vh = typeof window !== "undefined" ? window.innerHeight : 800
@@ -428,7 +434,7 @@ export function PackInspectOverlay({ pack, skipEntry, onOpenWithCards, onClose, 
   const packHeightPx = packWidth * (PACK_CQW_TOTAL / 100)
 
   // Freeze zoom target on first entry — same ref across zooming → tearing
-  if (state.phase === "zooming" && !zoomFrozenRef.current) {
+  if (state.phase === "zooming" && !isHeld && !zoomFrozenRef.current) {
     zoomTargetRef.current = { scale: zoomScale }
     zoomFrozenRef.current = true
   }
@@ -455,8 +461,8 @@ export function PackInspectOverlay({ pack, skipEntry, onOpenWithCards, onClose, 
       {/* Lock zones */}
       {(state.phase === "inspect" || isDismissing) && (
         <>
-          <LockZone dismissing={isDismissing} dragY={rawDelta} label={"1"} position={"top"} skipFadeIn={skipFadeInRef.current} threshold={threshold} />
-          <LockZone dismissing={isDismissing} dragY={rawDelta} label={`${pack.cards_per_pull}`} position={"bottom"} skipFadeIn={skipFadeInRef.current} threshold={threshold} />
+          <LockZone coin={coin} cost={pack.cost} dismissing={isDismissing} dragY={rawDelta} packs={1} position={"top"} skipFadeIn={skipFadeInRef.current} threshold={threshold} />
+          <LockZone coin={coin} cost={pack.cost * 10} dismissing={isDismissing} dragY={rawDelta} packs={10} position={"bottom"} skipFadeIn={skipFadeInRef.current} threshold={threshold} />
         </>
       )}
 
@@ -465,14 +471,16 @@ export function PackInspectOverlay({ pack, skipEntry, onOpenWithCards, onClose, 
 
         {/* Card preview behind pack — revealed as pack slides away */}
         {(state.phase === "tearing" || state.phase === "sliding") && state.cards?.[0] && (() => {
+          const [ firstCard ] = state.cards
           const previewW = Math.min(260, vw * 0.62)
           const previewH = previewW * 1.5
           const previewR = Math.round(previewW * 0.08)
-          const bg = RARITY_CARD_BG[state.cards[0].rarity] ?? RARITY_CARD_BG.common
+          const bg = RARITY_CARD_BG[firstCard.rarity] ?? RARITY_CARD_BG.common
 
           return (
             <div className={"absolute inset-0 z-0 flex items-center justify-center"}>
               <div
+                className={"corner-round"}
                 style={{
                   width:          previewW,
                   height:         previewH,
@@ -513,7 +521,7 @@ export function PackInspectOverlay({ pack, skipEntry, onOpenWithCards, onClose, 
                   : { type: "spring", stiffness: 300, damping: 30 }
           }
           onAnimationComplete={() => {
-            if (state.phase === "zooming") dispatch({ type: "ZOOM_DONE" })
+            if (state.phase === "zooming" && !isHeld) dispatch({ type: "ZOOM_DONE" })
             if (state.phase === "sliding") setTimeout(() => dispatch({ type: "SLIDE_DONE" }), 200)
           }}
           onPointerCancel={state.phase === "inspect" ? handlePointerUp : undefined}
@@ -530,7 +538,11 @@ export function PackInspectOverlay({ pack, skipEntry, onOpenWithCards, onClose, 
           />
         </motion.div>
 
-        {/* Labels removed — integrated into LockZone */}
+        {(state.phase === "waiting" || isWaiting) && (
+          <motion.div animate={{ opacity: 1 }} className={"absolute inset-x-0 top-1/2 flex justify-center"} initial={{ opacity: 0 }} style={{ marginTop: packHeightPx / 2 + 28 }} transition={{ delay: 0.8 }}>
+            <GameLoader />
+          </motion.div>
+        )}
 
         {/* Error state */}
         {state.phase === "error" && (
@@ -538,10 +550,10 @@ export function PackInspectOverlay({ pack, skipEntry, onOpenWithCards, onClose, 
             className={"pointer-events-auto absolute left-1/2 top-1/2 flex -translate-x-1/2 flex-col items-center gap-3"}
             style={{ marginTop: packHeightPx / 2 + 16 }}
           >
-            <p className={"text-sm text-red-400"}>{state.error}</p>
+            <p className={"text-[0.9375rem]/5 text-red-400"}>{state.error}</p>
 
             <button
-              className={"rounded-lg bg-stone-800 px-4 py-2 text-sm text-stone-300 transition-colors hover:bg-stone-700"}
+              className={"rounded-full bg-stone-800 h-11 px-5 text-[0.9375rem]/5 text-stone-300 transition-colors hover:bg-stone-700"}
               type={"button"}
               onClick={onClose}
             >
@@ -551,151 +563,62 @@ export function PackInspectOverlay({ pack, skipEntry, onOpenWithCards, onClose, 
         )}
       </div>
 
-      {/* Stats button */}
+      {/* Pack info on the left edge, pull stats on the right */}
       {showControls && !statsOpen && !isDismissing && (
-        <button
-          className={"pointer-events-auto fixed right-0 top-1/2 z-[92] flex h-14 w-14 -translate-y-1/2 items-center justify-center rounded-l-full bg-stone-800/80 text-stone-400 backdrop-blur-sm transition-colors hover:bg-stone-700/80 hover:text-stone-200"}
-          style={{
-            animation: skipFadeInRef.current ? "none" : "pi-fade-in 0.3s ease 0.4s forwards",
-            opacity:   skipFadeInRef.current ? 1 : 0,
-          }}
-          type={"button"}
-          onClick={handleStatsOpen}
-        >
-          <ScrollText className={"h-5 w-5"} />
-        </button>
+        <>
+          <EdgeButton label={"Pack info"} side={"left"} skipFadeIn={skipFadeInRef.current} onClick={onInfo}>
+            <Image alt={""} className={"h-8 w-8"} draggable={false} height={32} src={"/nav/info.svg"} width={32} />
+          </EdgeButton>
+
+          <EdgeButton label={"Pull stats"} side={"right"} skipFadeIn={skipFadeInRef.current} onClick={handleStatsOpen}>
+            <Image alt={""} className={"h-8 w-8"} draggable={false} height={32} src={"/nav/stats.svg"} width={32} />
+          </EdgeButton>
+        </>
       )}
 
-      {/* Stats sheet */}
-      <Sheet open={statsOpen} onOpenChange={setStatsOpen}>
-        <SheetContent
-          className={"z-[100] flex w-[320px] flex-col border-stone-800 bg-stone-950 p-0 text-stone-100 sm:max-w-[320px] [&>button]:text-stone-500 [&>button]:hover:text-stone-300"}
-          overlayClassName={"z-[100] bg-transparent"}
-          side={"right"}
-        >
-          <SheetHeader className={"px-5 pb-3 pt-5"}>
-            <SheetTitle className={"text-sm font-semibold text-stone-200"}>Pull Stats</SheetTitle>
-            <SheetDescription className={"sr-only"}>Pity progress and pull history</SheetDescription>
-          </SheetHeader>
+      {run && (isZoomed || isWaiting) && <RunBar run={run} onSkipPack={onSkipPack} />}
 
-          <div className={"min-h-0 flex-1 overflow-y-auto px-5 pb-6"}>
-            {statsLoading
-              ? (
-                <div className={"flex justify-center py-8"}>
-                  <Loader2 className={"h-5 w-5 animate-spin text-stone-600"} />
-                </div>
-              )
-              : (
-                <div className={"space-y-5"}>
-                  {/* Pity Progress */}
-                  {pityInfo.length > 0 && (
-                    <div className={"space-y-3"}>
-                      <p className={"text-[11px] font-semibold uppercase tracking-wider text-stone-500"}>
-                        Pity Progress
-                      </p>
-
-                      <div className={"space-y-2.5"}>
-                        {RARITIES.filter((r) => pityInfo.some((p) => p.rarity === r)).map((rarity) => {
-                          const pity = pityInfo.find((p) => p.rarity === rarity)!
-                          const pct = Math.min(100, (pity.counter / pity.threshold) * 100)
-                          const colors = RARITY_COLORS[rarity]
-                          const barBg = RARITY_BAR_BG[rarity] ?? "bg-stone-500"
-
-                          return (
-                            <div key={rarity}>
-                              <div className={"flex items-center justify-between"}>
-                                <span className={cn("text-xs font-medium", colors?.text ?? "text-stone-400")}>
-                                  {colors?.label ?? rarity}
-                                </span>
-
-                                <span className={"text-xs tabular-nums text-stone-500"}>
-                                  {pity.counter} / {pity.threshold}
-                                </span>
-                              </div>
-
-                              <div className={"mt-1 h-1.5 overflow-hidden rounded-full bg-stone-800"}>
-                                <div
-                                  className={cn("h-full rounded-full transition-all", barBg)}
-                                  style={{ width: `${pct}%` }}
-                                />
-                              </div>
-                            </div>
-                          )
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Pull History */}
-                  <div className={"space-y-2"}>
-                    <p className={"text-[11px] font-semibold uppercase tracking-wider text-stone-500"}>
-                      Recent Pulls
-                    </p>
-
-                    {pullHistory.length === 0
-                      ? <p className={"py-4 text-center text-xs text-stone-600"}>No pulls yet</p>
-                      : (
-                        <div className={"space-y-1"}>
-                          {pullHistory.map((pull) => {
-                            const colors = RARITY_COLORS[pull.rarity as Rarity]
-                            const barBg = RARITY_BAR_BG[pull.rarity] ?? "bg-stone-500"
-
-                            return (
-                              <div className={"flex items-center gap-2 rounded-lg bg-stone-900/60 px-3 py-2"} key={pull.id}>
-                                <span className={cn("h-2 w-2 shrink-0 rounded-full", barBg)} />
-
-                                <span className={cn("truncate text-xs font-medium", colors?.text ?? "text-stone-400")}>
-                                  {pull.card_name}
-                                </span>
-
-                                <div className={"flex items-center gap-1"}>
-                                  {pull.is_new && (
-                                    <span className={"rounded bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-emerald-400"}>
-                                      New
-                                    </span>
-                                  )}
-
-                                  {pull.is_pity && (
-                                    <span className={"rounded bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-400"}>
-                                      Pity
-                                    </span>
-                                  )}
-
-                                  {pull.is_featured && (
-                                    <span className={"rounded bg-purple-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-purple-400"}>
-                                      Featured
-                                    </span>
-                                  )}
-                                </div>
-
-                                <span className={"ml-auto text-[10px] text-stone-600"}>
-                                  {timeAgo(pull.pulled_at)}
-                                </span>
-                              </div>
-                            )
-                          })}
-
-                          {hasMoreHistory && (
-                            <button
-                              className={"mt-2 w-full rounded-lg bg-stone-900 py-2 text-xs text-stone-400 transition-colors hover:bg-stone-800 hover:text-stone-300 disabled:opacity-50"}
-                              disabled={loadingMore}
-                              type={"button"}
-                              onClick={() => void loadMoreHistory()}
-                            >
-                              {loadingMore
-                                ? <Loader2 className={"mx-auto h-3.5 w-3.5 animate-spin"} />
-                                : "Load more"}
-                            </button>
-                          )}
-                        </div>
-                      )}
-                  </div>
-                </div>
-              )}
-          </div>
-        </SheetContent>
-      </Sheet>
+      <PackStatsPanel
+        hasMore={hasMoreHistory}
+        history={pullHistory}
+        loading={statsLoading}
+        open={statsOpen}
+        page={historyPage}
+        pity={pityInfo}
+        onLoadMore={loadMoreHistory}
+        onOpenChange={setStatsOpen}
+      />
     </>
+  )
+}
+
+/* ── Edge Button ── */
+
+interface EdgeButtonProps {
+  label:      string
+  side:       "left" | "right"
+  skipFadeIn: boolean
+  onClick:    () => void
+  children:   ReactNode
+}
+
+function EdgeButton({ label, side, skipFadeIn, onClick, children }: EdgeButtonProps) {
+  return (
+    <button
+      aria-label={label}
+      className={cn(
+        "fixed top-1/2 z-[92] flex h-14 w-14 -translate-y-1/2 items-center justify-center bg-stone-800/80 text-stone-300 backdrop-blur-sm transition-colors hover:bg-stone-700/80 hover:text-stone-100",
+        side === "left" ? "left-0 rounded-r-full" : "right-0 rounded-l-full",
+      )}
+      style={{
+        animation: skipFadeIn ? "none" : "pi-fade-in 0.3s ease 0.4s forwards",
+        opacity:   skipFadeIn ? 1 : 0,
+      }}
+      type={"button"}
+      onClick={onClick}
+    >
+      {children}
+    </button>
   )
 }
 
@@ -705,12 +628,16 @@ interface LockZoneProps {
   position:    "top" | "bottom"
   dragY:       MotionValue<number>
   threshold:   number
-  label:       string
+  packs:       PackCount
+  /** Coins for all of them. */
+  cost:        number
+  /** What the player has, null until it is loaded. */
+  coin:        number | null
   dismissing?: boolean
   skipFadeIn?: boolean
 }
 
-function LockZone({ position, dragY, threshold, label, dismissing, skipFadeIn }: LockZoneProps) {
+function LockZone({ position, dragY, threshold, packs, cost, coin, dismissing, skipFadeIn }: LockZoneProps) {
   const isTop = position === "top"
   const opacity = useTransform(
     dragY,
@@ -729,6 +656,8 @@ function LockZone({ position, dragY, threshold, label, dismissing, skipFadeIn }:
 
   const baseColor = active ? "245,158,11" : "255,255,255"
   const strongA = active ? 0.3 : 0.12
+  // Always on the side of the pack, so the top and the bottom mirror each other.
+  const price = <PackPrice className={"my-1"} coins={cost} short={coin !== null && coin < cost} />
 
   return (
     <>
@@ -753,7 +682,7 @@ function LockZone({ position, dragY, threshold, label, dismissing, skipFadeIn }:
       <div
         className={cn(
           "pointer-events-none fixed z-[91] flex flex-col items-center",
-          isTop ? "inset-x-0 top-0 justify-start pt-6" : "inset-x-0 bottom-0 justify-end pb-6",
+          isTop ? "inset-x-0 top-0 justify-start pt-[max(1.5rem,calc(var(--safe-top)+0.5rem))]" : "inset-x-0 bottom-0 justify-end pb-[max(1.5rem,calc(var(--safe-bottom)+0.5rem))]",
         )}
         style={{
           height:    "16vh",
@@ -766,10 +695,12 @@ function LockZone({ position, dragY, threshold, label, dismissing, skipFadeIn }:
         }}
       >
         {isTop && (
-          <span className={cn("text-xs font-semibold uppercase tracking-widest text-white/40", active && "text-amber-200/60")}>
+          <span className={cn("text-[0.8125rem]/4.5 font-semibold uppercase tracking-widest text-white/75", active && "text-amber-200")}>
             Open
           </span>
         )}
+
+        {!isTop && price}
 
         <motion.span
           animate={{ scale: active ? [ 1, 1.1, 1 ] : 1 }}
@@ -779,11 +710,13 @@ function LockZone({ position, dragY, threshold, label, dismissing, skipFadeIn }:
           )}
           transition={{ duration: 0.3 }}
         >
-          {label}
+          {packs}
         </motion.span>
 
+        {isTop && price}
+
         {!isTop && (
-          <span className={cn("text-xs font-semibold uppercase tracking-widest text-white/40", active && "text-amber-200/60")}>
+          <span className={cn("text-[0.8125rem]/4.5 font-semibold uppercase tracking-widest text-white/75", active && "text-amber-200")}>
             Open
           </span>
         )}

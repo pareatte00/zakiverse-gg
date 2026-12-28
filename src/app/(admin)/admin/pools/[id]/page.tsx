@@ -10,11 +10,12 @@ import { useAdminItem } from "@/lib/hook/use-admin-data"
 import { useParams } from "next/navigation"
 
 const BACK = { href: Admin.Pools.List, label: "Pools" }
+const UNITS = { daily: "day", weekly: "week", monthly: "month" }
 
 function rotation(pool: PackPoolPayload): string {
   if (pool.rotation_type === "none") return "Never, the same packs stay"
 
-  const unit = pool.rotation_type === "weekly" ? "week" : "month"
+  const unit = UNITS[pool.rotation_type]
 
   return pool.rotation_interval === 1 ? `Every ${unit}` : `Every ${pool.rotation_interval} ${unit}s`
 }
@@ -48,7 +49,7 @@ export default function PoolPage() {
               ? [
                 [ "Packs at once", pool.active_count ],
                 [ "Next change", formatDateTime(pool.next_rotation_at) ],
-                [ "Preview", pool.preview_days > 0 ? `${pool.preview_days} days before` : "Off" ],
+                [ "Picks them", pool.rotation_order_mode === "random" ? "By chance" : "In turns" ],
               ] satisfies Array<[string, string | number]>
               : []),
             [ "Image", pool.image ? <AdminLink href={pool.image} key={"image"} /> : "None" ],
@@ -67,7 +68,7 @@ export default function PoolPage() {
                   href={Admin.Packs.Detail(pack.id)}
                   image={pack.image}
                   key={pack.id}
-                  note={`${pack.total_cards} cards${rotates && pack.rotation_order !== null ? `, turn ${pack.rotation_order}` : ""}`}
+                  note={`${pack.total_cards} cards${rotates && pool.rotation_order_mode !== "random" && pack.rotation_order !== null ? `, turn ${pack.rotation_order}` : ""}`}
                   title={pack.name}
                 />
               ))}

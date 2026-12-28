@@ -1,59 +1,84 @@
 "use client"
 
+import { PopIcon, THUMB_SLIDE } from "@/components/game/pop-icon"
 import { Private } from "@/lib/const/const.url"
+import { useCovered } from "@/lib/hook/use-covered"
 import { cn } from "@/lib/utils"
 import { motion, MotionConfig } from "framer-motion"
-import { BookOpen, Home, ShoppingCart, Sparkles, User } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
+import { type MouseEvent, useEffect, useState } from "react"
 
 const NAV_ITEMS = [
-  { href: Private.Home, icon: Home, label: "Home" },
-  { href: Private.Collection, icon: BookOpen, label: "Cards" },
-  { href: Private.Packs, icon: Sparkles, label: "Packs" },
-  { href: Private.Shop, icon: ShoppingCart, label: "Shop" },
-  { href: Private.Profile, icon: User, label: "Profile" },
+  { href: Private.Collection, icon: "/nav/cards.svg", label: "Cards" },
+  // Home is where packs are opened, so it wears the pack icon.
+  { href: Private.Home, icon: "/nav/packs.svg", label: "Home" },
+  { href: Private.Profile, icon: "/nav/profile.svg", label: "Profile" },
 ]
 
 export function GameNavbar() {
   const pathname = usePathname()
+  const isCovered = useCovered()
+  // The tapped tab lights up at once instead of waiting for its page to load.
+  const [ tapped, setTapped ] = useState<string | null>(null)
+  const [ hops, setHops ] = useState(0)
+  const activeIndex = NAV_ITEMS.findIndex((item) => item.href === (tapped ?? pathname))
+
+  useEffect(() => setTapped(null), [ pathname ])
+
+  function handleTap(event: MouseEvent, href: string) {
+    // Opening in a new tab leaves this page where it is.
+    if (event.metaKey || event.ctrlKey || event.shiftKey) return
+
+    setTapped(href)
+    setHops((count) => count + 1)
+  }
 
   return (
     <MotionConfig reducedMotion={"user"}>
-      <div className={"pointer-events-none fixed bottom-0 left-1/2 z-50 w-full max-w-[480px] -translate-x-1/2 px-3 pb-3"}>
-        <nav aria-label={"Main"} className={"glass-island pointer-events-auto flex h-16 items-center p-1.25"}>
-          {NAV_ITEMS.map((item) => {
-            const isActive = pathname === item.href
-            // Opening packs is the heart of the game, so its tab stays gold.
-            const isPacks = item.href === Private.Packs
+      <div className={"pointer-events-none fixed bottom-0 left-1/2 z-50 w-full max-w-[480px] -translate-x-1/2 px-3 pb-[max(0.75rem,var(--safe-bottom))]"} hidden={isCovered}>
+        <nav aria-label={"Main"} className={"glass-island pointer-events-auto relative mx-auto flex h-16 w-64 max-w-full small:h-14 small:w-54 items-center p-1.25"}>
+          {/* Moved by its own width, never measured on the page, so scrolling cannot throw it off */}
+          {activeIndex >= 0 && (
+            <motion.span
+              aria-hidden
+              animate={{ x: `${activeIndex * 100}%` }}
+              className={"absolute inset-y-1.25 left-1.25"}
+              initial={false}
+              style={{ width: `calc((100% - 0.625rem) / ${NAV_ITEMS.length})` }}
+              transition={THUMB_SLIDE}
+            >
+              <span
+                className={cn(
+                  "glass-island-thumb block h-full w-full rounded-full transition-colors duration-200",
+                  // Opening packs is the heart of the game, so its thumb is gold like its icon.
+                  NAV_ITEMS[activeIndex].href === Private.Home && "glass-island-thumb-gold",
+                )}
+              />
+            </motion.span>
+          )}
+
+          {NAV_ITEMS.map((item, i) => {
+            const isActive = i === activeIndex
 
             return (
               <Link
-                aria-current={isActive ? "page" : undefined}
+                aria-current={pathname === item.href ? "page" : undefined}
                 aria-label={item.label}
                 className={cn(
-                  "relative flex h-full flex-1 items-center justify-center rounded-full",
-                  "transition-[color,scale] duration-200 active:scale-95",
-                  isPacks
-                    ? isActive ? "text-amber-200" : "text-amber-400 hover:text-amber-300"
-                    : isActive ? "text-stone-50" : "text-stone-100/85 hover:text-stone-50",
+                  "relative flex h-full flex-1 items-center justify-center rounded-full transition-opacity duration-200",
+                  !isActive && item.href !== Private.Home && "opacity-80 hover:opacity-100",
                 )}
                 href={item.href}
                 key={item.href}
+                onClick={(event) => handleTap(event, item.href)}
               >
-                {isActive && (
-                  <motion.span
-                    className={cn("glass-island-thumb absolute inset-0 rounded-full", isPacks && "glass-island-thumb-gold")}
-                    layoutId={"game-nav-thumb"}
-                    transition={{ type: "spring", stiffness: 420, damping: 36 }}
-                  />
-                )}
-
-                <item.icon aria-hidden className={"relative h-6 w-6"} strokeWidth={1.75} />
+                <PopIcon className={"h-7.5 w-7.5"} play={isActive ? hops : 0} src={item.icon} />
               </Link>
             )
           })}
         </nav>
+
       </div>
     </MotionConfig>
   )

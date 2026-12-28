@@ -15,7 +15,7 @@ const compat = new FlatCompat({
 export default [
   ...compat.extends("next/core-web-vitals", "next/typescript"),
   {
-    ignores: [ "**/.next/*", "src/components/ui/*" ],
+    ignores: [ "**/.next/*", "src/components/ui/*", "public/*" ],
   },
   {
     files:           [ "**/*.{js,ts,tsx,mjs}" ],

@@ -1,24 +1,16 @@
 "use client"
 
-import { GameCard } from "@/components/game/game-card"
+import { CoinPill, NewPill } from "@/components/game/card-level"
+import { GameCard, type Rarity } from "@/components/game/game-card"
 import { useGameSound } from "@/lib/hook/use-game-sound"
-import { motion } from "framer-motion"
-import { useEffect } from "react"
-import type { EnrichedPulledCard } from "./use-pack-opening"
+import { cn } from "@/lib/utils"
+import { motion, useInView } from "framer-motion"
+import { shortNumber } from "@/lib/short-number"
+import Image from "next/image"
+import { useEffect, useRef, useState } from "react"
+import { type EnrichedPulledCard, pulledLevel } from "./use-pack-opening"
 
 const SUMMARY_KEYFRAMES = `
-@keyframes summary-shimmer {
-  0%   { background-position: 0% 50%; }
-  100% { background-position: 200% 50%; }
-}
-@keyframes summary-dissolve {
-  0%   { opacity: 1; }
-  100% { opacity: 0; pointer-events: none; }
-}
-@keyframes summary-prismatic-hue {
-  0%   { filter: hue-rotate(0deg); }
-  100% { filter: hue-rotate(360deg); }
-}
 @keyframes summary-glow-epic {
   0%   { box-shadow: 0 0 0px rgba(168,85,247,0); }
   40%  { box-shadow: 0 0 20px rgba(168,85,247,0.7), 0 0 40px rgba(168,85,247,0.3); }
@@ -35,82 +27,80 @@ const SUMMARY_KEYFRAMES = `
   100% { box-shadow: 0 0 12px rgba(196,181,253,0.3); }
 }
 `
-const REVEAL_CONFIG: Record<string, {
-  overlayGradient: string
-  coverMs:         number // how long the overlay stays fully opaque
-  dissolveMs:      number // how long the overlay fades out
-  glowAnim:        string | null
-  glowRadius:      string
-  extraDelay:      number // extra stagger for higher rarities
-}> = {
-  common: {
-    overlayGradient: "linear-gradient(135deg, rgb(168,162,158) 0%, rgb(214,211,209) 50%, rgb(168,162,158) 100%)",
-    coverMs:         100,
-    dissolveMs:      250,
-    glowAnim:        null,
-    glowRadius:      "0",
-    extraDelay:      0,
-  },
-  rare: {
-    overlayGradient: "linear-gradient(135deg, rgb(59,130,246) 0%, rgb(96,165,250) 50%, rgb(59,130,246) 100%)",
-    coverMs:         150,
-    dissolveMs:      300,
-    glowAnim:        null,
-    glowRadius:      "0",
-    extraDelay:      0,
-  },
-  epic: {
-    overlayGradient: "linear-gradient(135deg, rgb(168,85,247) 0%, rgb(232,121,249) 50%, rgb(168,85,247) 100%)",
-    coverMs:         250,
-    dissolveMs:      350,
-    glowAnim:        "summary-glow-epic 0.5s ease-out forwards",
-    glowRadius:      "12px",
-    extraDelay:      0.25,
-  },
-  legendary: {
-    overlayGradient: "linear-gradient(135deg, rgb(245,158,11) 0%, rgb(251,191,36) 30%, rgb(239,68,68) 70%, rgb(245,158,11) 100%)",
-    coverMs:         400,
-    dissolveMs:      400,
-    glowAnim:        "summary-glow-legendary 0.6s ease-out forwards",
-    glowRadius:      "14px",
-    extraDelay:      0.4,
-  },
-  prismatic: {
-    overlayGradient: "conic-gradient(from 0deg, rgb(196,181,253), rgb(249,168,212), rgb(165,243,252), rgb(221,214,254), rgb(251,207,232), rgb(153,246,228), rgb(196,181,253))",
-    coverMs:         550,
-    dissolveMs:      450,
-    glowAnim:        "summary-glow-prismatic 0.8s ease-out forwards",
-    glowRadius:      "16px",
-    extraDelay:      0.55,
-  },
+const GLOWS: Partial<Record<Rarity, string>> = {
+  epic:      "summary-glow-epic 0.5s ease-out both",
+  legendary: "summary-glow-legendary 0.6s ease-out both",
+  prismatic: "summary-glow-prismatic 0.8s ease-out both",
+}
+/** The cards first, then what they brought. */
+const LAND_MS = 400
+
+/** A card of the summary. What it brought shows a moment after the card: new, a level up, or coins. */
+function PulledCard({ card, hasLanded }: { card: EnrichedPulledCard, hasLanded: boolean }) {
+  const coins = card.coins_gained
+
+  return (
+    <>
+      <GameCard
+        noModal
+        noParticles
+        anime={card.anime_title}
+        backgroundImage={card.background_image}
+        event={card.event}
+        image={card.image}
+        name={card.name}
+        rarity={card.rarity}
+        tag={card.event ? card.tag_name : undefined}
+        {...pulledLevel(card, hasLanded)}
+      />
+
+      {hasLanded && card.is_new && <NewPill />}
+      {hasLanded && !!coins && <CoinPill coins={coins} />}
+    </>
+  )
 }
 
-function computeDelays(cards: EnrichedPulledCard[]) {
-  const BASE_GAP = 0.08
-  const OFFSET = 0.1
+/** The cards of one pack, three and then two, all at once. */
+function PackCards({ cards }: { cards: EnrichedPulledCard[] }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const isSeen = useInView(ref, { once: true, amount: 0.4 })
+  const [ hasLanded, setHasLanded ] = useState(false)
 
-  return cards.map((_card, i) => OFFSET + i * BASE_GAP)
+  useEffect(() => {
+    if (!isSeen) return
+
+    const id = setTimeout(() => setHasLanded(true), LAND_MS)
+
+    return () => clearTimeout(id)
+  }, [ isSeen ])
+
+  return (
+    <motion.div animate={{ opacity: 1, scale: 1 }} className={"flex w-full flex-wrap justify-center gap-x-3 gap-y-8"} initial={{ opacity: 0, scale: 0.96 }} ref={ref} transition={{ duration: 0.2, ease: "easeOut" }}>
+      {cards.map((card, i) => (
+        <div className={"relative w-[30%] rounded-[10px] corner-round"} key={`${i}-${card.card_id}`} style={{ animation: isSeen ? GLOWS[card.rarity] : undefined }}>
+          <PulledCard card={card} hasLanded={hasLanded} />
+        </div>
+      ))}
+    </motion.div>
+  )
 }
 
 interface PullSummaryProps {
-  cards:   EnrichedPulledCard[]
+  packs:   EnrichedPulledCard[][]
+  /** Leaves room for the buttons of a run. */
+  hasBar?: boolean
   onClose: () => void
 }
 
-export function PullSummary({ cards, onClose }: PullSummaryProps) {
+export function PullSummary({ packs, hasBar, onClose }: PullSummaryProps) {
   const { play } = useGameSound()
+  const cards = packs.flat()
   const newCount = cards.filter((c) => c.is_new).length
-  const delays = computeDelays(cards)
-  const lastDelay = delays[delays.length - 1] ?? 0
-
-  // Fanfare on mount
-  useEffect(() => {
-    play("summary-fanfare")
-  }, [ play ])
+  const coins = cards.reduce((sum, card) => sum + (card.coins_gained ?? 0), 0)
 
   return (
     <div
-      className={"flex h-full flex-col items-center"}
+      className={cn("flex h-full flex-col items-center", hasBar && "pb-16")}
       onClick={() => {
         play("summary-dismiss")
         onClose()
@@ -118,84 +108,42 @@ export function PullSummary({ cards, onClose }: PullSummaryProps) {
     >
       <style>{SUMMARY_KEYFRAMES}</style>
 
-      {/* Scrollable 3-column grid */}
       <div className={"min-h-0 w-full flex-1 overflow-y-auto px-4"}>
-        <div className={"mx-auto flex min-h-full max-w-md flex-wrap content-center justify-center gap-3 py-8"}>
-          {cards.map((card, i) => {
-            const cfg = REVEAL_CONFIG[card.rarity] ?? REVEAL_CONFIG.common
-            const appearDelay = delays[i]
-            // dissolve starts after card appears + cover hold + extra rarity delay
-            const dissolveDelay = appearDelay + cfg.coverMs / 1000 + cfg.extraDelay
-
-            return (
-              <motion.div
-                animate={{ opacity: 1, scale: 1 }}
-                className={"relative w-[30%] rounded-xl"}
-                initial={{ opacity: 0, scale: 0.92 }}
-                key={`${i}-${card.card_id}`}
-                style={{
-                  animation:         cfg.glowAnim ?? undefined,
-                  animationDelay:    cfg.glowAnim ? `${dissolveDelay}s` : undefined,
-                  animationFillMode: cfg.glowAnim ? "both" : undefined,
-                }}
-                transition={{ delay: appearDelay, duration: 0.15, ease: "easeOut" }}
-              >
-                {/* The actual card — always rendered underneath */}
-                <GameCard
-                  noModal
-                  noParticles
-                  anime={card.anime_title}
-                  backgroundImage={card.background_image}
-                  event={card.event}
-                  image={card.image}
-                  name={card.name}
-                  rarity={card.rarity}
-                  tag={card.event ? card.tag_name : undefined}
-                />
-
-                {/* Rarity color overlay — covers card, then dissolves */}
-                <div
-                  className={"pointer-events-none absolute inset-0 z-[5] overflow-hidden rounded-xl"}
-                  style={{
-                    background:     cfg.overlayGradient,
-                    backgroundSize: "200% 200%",
-                    animation:      `summary-shimmer 1.5s linear infinite, summary-dissolve ${cfg.dissolveMs}ms ease-out ${dissolveDelay}s forwards${card.rarity === "prismatic" ? ", summary-prismatic-hue 2s linear infinite" : ""}`,
-                  }}
-                />
-
-                {/* NEW badge */}
-                {card.is_new && (
-                  <div
-                    className={"absolute -right-1 -top-1 z-10 rounded-full bg-emerald-500 px-1 py-0.5 text-[7px] font-bold text-white shadow-lg"}
-                    style={{ transform: "rotate(-12deg)" }}
-                  >
-                    NEW
-                  </div>
-                )}
-              </motion.div>
-            )
-          })}
+        <div className={cn("mx-auto flex min-h-full max-w-md flex-col justify-center gap-10 pb-8", packs.length > 1 ? "pt-20" : "pt-12")}>
+          {packs.map((pack, i) => (
+            <section key={i}>
+              {packs.length > 1 && <h3 className={"pb-5 text-center text-[1.0625rem]/5.5 font-semibold text-stone-50"}>Pack {i + 1}</h3>}
+              <PackCards cards={pack} />
+            </section>
+          ))}
         </div>
       </div>
 
       {/* Stats */}
-      {newCount > 0 && (
+      {(newCount > 0 || coins > 0) && (
         <motion.p
           animate={{ opacity: 1 }}
-          className={"shrink-0 pt-3 text-sm font-medium text-emerald-400"}
+          className={"flex shrink-0 items-center gap-4 pt-3 text-[0.9375rem]/5 font-semibold"}
           initial={{ opacity: 0 }}
-          transition={{ delay: lastDelay + 0.3 }}
+          transition={{ delay: 0.3 }}
         >
-          {newCount} new {newCount === 1 ? "card" : "cards"}!
+          {newCount > 0 && <span className={"text-emerald-400"}>{newCount} new {newCount === 1 ? "card" : "cards"}!</span>}
+
+          {coins > 0 && (
+            <span className={"flex items-center gap-1.5 text-amber-300"}>
+              <Image alt={"Coins"} height={20} src={"/coin.svg"} width={20} />
+              {`+${shortNumber(coins)}`}
+            </span>
+          )}
         </motion.p>
       )}
 
       {/* Tap to dismiss hint */}
       <motion.p
         animate={{ opacity: 1 }}
-        className={"shrink-0 pb-8 pt-4 text-xs text-stone-600"}
+        className={"shrink-0 pb-[max(2rem,var(--safe-bottom))] pt-4 text-[0.8125rem]/4.5 text-stone-400"}
         initial={{ opacity: 0 }}
-        transition={{ delay: lastDelay + 0.4 }}
+        transition={{ delay: 0.4 }}
       >
         Tap anywhere to continue
       </motion.p>

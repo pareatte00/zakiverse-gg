@@ -18,7 +18,8 @@ import {
 import { clearSession } from "@/lib/auth/session"
 import { Admin, Private, Public } from "@/lib/const/const.url"
 import { cn } from "@/lib/utils"
-import { Bot, Boxes, CalendarCheck, CreditCard, Film, Gamepad2, Gift, History, Layers, LayoutDashboard, LogOut, type LucideIcon, Tag } from "lucide-react"
+import { Bot, Boxes, CalendarCheck, Film, Gamepad2, Gift, History, Layers, LayoutDashboard, LogOut, type LucideIcon, Mail, Tag } from "lucide-react"
+import Image from "next/image"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { toast } from "sonner"
@@ -48,6 +49,7 @@ const NAV: Array<{ label: string, items: Array<{ label: string, href: string, ic
       { label: "Packs", href: Admin.Packs.List, icon: Gift },
       { label: "Pools", href: Admin.Pools.List, icon: Boxes },
       { label: "Check-ins", href: Admin.CheckIns.List, icon: CalendarCheck },
+      { label: "Sent messages", href: Admin.Messages, icon: Mail },
     ],
   },
 ]
@@ -55,7 +57,7 @@ const NAV: Array<{ label: string, items: Array<{ label: string, href: string, ic
 function Brand() {
   return (
     <div className={"flex items-center gap-2"}>
-      <CreditCard className={"size-5 text-primary"} />
+      <Image alt={""} className={"size-6"} height={24} src={"/logo.svg"} width={24} />
       <span className={"text-sm font-bold tracking-wider text-foreground"}>ZAKIVERSE</span>
       <Badge className={"text-primary"} variant={"secondary"}>ADMIN</Badge>
     </div>

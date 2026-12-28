@@ -6,6 +6,10 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return []
   },
+  // Opening packs moved to Home, and the shop is gone.
+  async redirects() {
+    return [ "/packs", "/shop" ].map((source) => ({ source, destination: "/", permanent: false }))
+  },
   images: {
     remotePatterns: [],
   },

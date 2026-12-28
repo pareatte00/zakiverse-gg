@@ -1,8 +1,9 @@
 "use client"
 
+import { MAX_CARD_LEVEL } from "@/components/game/card-level"
 import type { CardEvent } from "@/components/game/event-effect"
 import type { Rarity } from "@/components/game/game-card"
-import type { PullMode } from "@/lib/api/db/api.pack"
+import type { LevelUpPayload, PackCount, PulledCardPayload } from "@/lib/api/db/api.pack"
 import { packPull } from "@/lib/api/db/api.pack"
 import { useCallback, useEffect, useReducer, useRef } from "react"
 
@@ -19,6 +20,33 @@ export interface EnrichedPulledCard {
   tag_name?:         string
   event?:            CardEvent | null
   anime_title?:      string
+  /** A copy raised the card. */
+  level_up?:         LevelUpPayload | null
+  /** A copy of a card at the top level paid coins instead. */
+  coins_gained?:     number | null
+}
+
+export const enrichCard = (pc: PulledCardPayload): EnrichedPulledCard => ({
+  card_id:          pc.card_id,
+  rarity:           pc.rarity as Rarity,
+  is_new:           pc.is_new,
+  is_pity:          pc.is_pity,
+  name:             pc.name,
+  image:            pc.image,
+  background_image: pc.config?.background_image,
+  tag_name:         pc.tag_name,
+  event:            pc.event,
+  anime_title:      pc.anime?.title,
+  level_up:         pc.level_up,
+  coins_gained:     pc.coins_gained,
+})
+
+/** The gem a pulled card shows: the old one until it has landed, then what the pull made of it. */
+export function pulledLevel({ is_new: isNew, level_up: levelUp, coins_gained: coins }: EnrichedPulledCard, hasLanded: boolean) {
+  if (levelUp) return { level: hasLanded ? levelUp.new_level : levelUp.old_level, isLevelFresh: hasLanded }
+  if (coins) return { level: MAX_CARD_LEVEL }
+
+  return isNew && hasLanded ? { level: 1, isLevelFresh: true } : {}
 }
 
 export type OpeningPhase =
@@ -49,7 +77,7 @@ type Action =
   | { type: "TAP_PACK" }
   | { type: "BREAK_DONE" }
   | { type: "TAP_REVEAL" }
-  | { type: "START_REVEALING", packId: string, packName: string, packImage: string, cards: EnrichedPulledCard[] }
+  | { type: "START_REVEALING", packId: string, packName: string, packImage: string, cards: EnrichedPulledCard[], isSkipped: boolean }
   | { type: "SKIP_TO_SUMMARY" }
   | { type: "CLOSE" }
 
@@ -108,7 +136,7 @@ function reducer(state: PackOpeningState, action: Action): PackOpeningState {
     case "START_REVEALING":
       return {
         ...INITIAL_STATE,
-        phase:            "revealing",
+        phase:            action.isSkipped ? "summary" : "revealing",
         packId:           action.packId,
         packName:         action.packName,
         packImage:        action.packImage,
@@ -173,11 +201,11 @@ export function usePackOpening() {
     }
   }, [ state.phase ])
 
-  const openPack = useCallback(async (packId: string, packName: string, packImage: string, mode: PullMode = "multi") => {
+  const openPack = useCallback(async (packId: string, packName: string, packImage: string, packs: PackCount = 1) => {
     dispatch({ type: "START_LOADING", packId, packName, packImage })
 
     try {
-      const { response, status } = await packPull(packId, mode)
+      const { response, status } = await packPull(packId, packs)
 
       if (status >= 400 || !response?.payload?.cards) {
         console.error("[pack-opening] Pull failed:", { status, response })
@@ -187,18 +215,7 @@ export function usePackOpening() {
       }
 
       const pulled = response.payload.cards
-      const enriched: EnrichedPulledCard[] = pulled.map((pc) => ({
-        card_id:          pc.card_id,
-        rarity:           pc.rarity as Rarity,
-        is_new:           pc.is_new,
-        is_pity:          pc.is_pity,
-        name:             pc.name,
-        image:            pc.image,
-        background_image: pc.config?.background_image,
-        tag_name:         pc.tag_name,
-        event:            pc.event,
-        anime_title:      pc.anime?.title,
-      }))
+      const enriched: EnrichedPulledCard[] = pulled.map(enrichCard)
 
       dispatch({ type: "LOADED", cards: enriched })
     }
@@ -212,8 +229,9 @@ export function usePackOpening() {
     packName: string,
     packImage: string,
     cards: EnrichedPulledCard[],
+    isSkipped = false,
   ) => {
-    dispatch({ type: "START_REVEALING", packId, packName, packImage, cards })
+    dispatch({ type: "START_REVEALING", packId, packName, packImage, cards, isSkipped })
   }, [])
   const tapPack = useCallback(() => dispatch({ type: "TAP_PACK" }), [])
   const tapReveal = useCallback(() => dispatch({ type: "TAP_REVEAL" }), [])

@@ -1,80 +1,95 @@
 "use server"
 
+import type { CardEvent } from "@/components/game/event-effect"
+import type { Rarity } from "@/components/game/game-card"
 import { Cookie } from "@/lib/const/const.cookie"
 import { Env } from "@/lib/const/const.env"
 import { findCookie } from "@/lib/hook/cookie"
 import { api, HttpResponse } from "./api"
+import type { CardConfig } from "./api.card"
+import type { ChallengePayload } from "./api.challenge"
+import type { PackPayload } from "./api.pack"
 
-// --- Types ---
-
-export interface ShowcaseCardPayload {
-  card_id: string
-  name:    string
-  image:   string
-  rarity:  string
-  level:   number
+export interface ArtPayload {
+  /** card:<id>, pack:<id>, or the code of one of our own. */
+  code:  string
+  /** null for one of our own. */
+  image: string | null
 }
 
-export interface CompletionEntry {
-  owned:   number
-  total:   number
-  percent: number
+/** none: strangers. sent: they have not answered. asked: the player has not answered. */
+export type FriendStatus = "none" | "friend" | "sent" | "asked"
+
+/** How players see each other. */
+export interface PlayerPayload {
+  /** The account id. */
+  id:                string
+  username:          string
+  /** The picture they sign in with. */
+  picture:           ArtPayload | null
+  /** A rarity, an event, or the code of one of our own. */
+  frame:             string
+  title:             { code: string, label: string, icon: string } | null
+  showcase_card_ids: string[]
 }
 
-export interface HighestLevelCardPayload {
-  card_id: string
-  name:    string
-  image:   string
-  rarity:  string
-  level:   number
+export interface CollectionCardPayload {
+  id:       string
+  name:     string
+  image:    string
+  config:   CardConfig
+  rarity:   Rarity
+  tag_name: string
+  event:    CardEvent | null
+  favorite: number
+  anime:    { title: string, cover_image: string | null }
+  /** null when the player does not have it. */
+  level:    number | null
 }
 
-export interface RecentPullPayload {
-  card_id:   string
-  name:      string
-  image:     string
-  rarity:    string
-  pulled_at: string
-  was_new:   boolean
+export interface CollectionPackPayload extends PackPayload {
+  owned_cards: number
+  card_ids:    string[]
 }
 
-export interface ProfileStats {
-  total_cards:        number
-  total_pulls:        number
-  completion:         Record<string, CompletionEntry>
-  highest_level_card: HighestLevelCardPayload | null
-  login_streak:       number
+export interface CollectionPayload {
+  /** Every card players can get, once. */
+  cards: CollectionCardPayload[]
+  packs: CollectionPackPayload[]
 }
 
-export interface ProfilePayload {
-  account_id:     string
-  display_name:   string
-  bio:            string | null
-  showcase_cards: ShowcaseCardPayload[]
-  stats:          ProfileStats
-  recent_pulls:   RecentPullPayload[]
+export interface CountPayload {
+  have:  number
+  total: number
 }
 
-export interface ProfileSearchPayload {
-  account_id:   string
-  display_name: string
-  total_cards:  number
-  login_streak: number
+export interface ProfilePayload extends PlayerPayload {
+  bio:            string
+  cover:          ArtPayload | null
+  /** Up to 3, the same card may be in it more than once. */
+  showcase_cards: CollectionCardPayload[]
+  /** The 3 rarest. */
+  best_cards:     CollectionCardPayload[]
+  counts:         Record<"cards" | "challenges" | "pictures" | "covers" | "frames" | "titles", CountPayload>
+  /** The cards split by rarity. */
+  rarities:       Record<Rarity, CountPayload>
+  /** The rarities and events they have the frame of. */
+  frames:         string[]
+  claimable:      number
+  /** What they are to the player who asks. */
+  status:         FriendStatus
 }
 
+/** Only what is sent changes, null takes something off. */
 export interface UpdateProfileRequest {
-  display_name:   string
-  bio?:           string
-  showcase_cards?: string[]
+  username?:          string
+  bio?:               string
+  showcase_card_ids?: string[]
+  picture?:           string | null
+  cover?:             string | null
+  frame?:             string | null
+  title?:             string | null
 }
-
-export interface ProfileSearchQuery {
-  search:    string
-  page:      number
-  page_size: number
-}
-
-// --- Endpoints ---
 
 export async function profileGetMe() {
   const token = await findCookie(Cookie.accessToken)
@@ -86,7 +101,6 @@ export async function profileGetMe() {
   })
 }
 
-// Replaces the whole profile: a field left out is cleared.
 export async function profileUpdateMe(param: UpdateProfileRequest) {
   const token = await findCookie(Cookie.accessToken)
 
@@ -98,22 +112,32 @@ export async function profileUpdateMe(param: UpdateProfileRequest) {
   })
 }
 
-export async function profileSearch(query: ProfileSearchQuery) {
+/** By account id or name. */
+export async function profileFindOne(identifier: string) {
   const token = await findCookie(Cookie.accessToken)
 
-  return await api.get<HttpResponse<ProfileSearchPayload[]>>({
-    url:         "/v1/profile",
-    params:      query,
+  return await api.get<HttpResponse<ProfilePayload>>({
+    url:         `/v1/profile/${encodeURIComponent(identifier)}`,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
   })
 }
 
-export async function profileGetByIdOrName(identifier: string) {
+export async function profileFindCollection(identifier: string) {
   const token = await findCookie(Cookie.accessToken)
 
-  return await api.get<HttpResponse<ProfilePayload>>({
-    url:         `/v1/profile/${encodeURIComponent(identifier)}`,
+  return await api.get<HttpResponse<CollectionPayload>>({
+    url:         `/v1/profile/${encodeURIComponent(identifier)}/collection`,
+    bearerToken: token,
+    serviceKey:  Env.systemServiceKey,
+  })
+}
+
+export async function profileFindChallenges(identifier: string) {
+  const token = await findCookie(Cookie.accessToken)
+
+  return await api.get<HttpResponse<ChallengePayload[]>>({
+    url:         `/v1/profile/${encodeURIComponent(identifier)}/challenge`,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
   })

@@ -16,10 +16,13 @@ export default function middleware(req: NextRequest) {
   if (req.nextUrl.pathname === Route.Admin.ConnectMcp) {
     url.search = new URLSearchParams({ next: req.nextUrl.pathname + req.nextUrl.search }).toString()
   }
+  else if (req.nextUrl.pathname.startsWith(Route.Admin.Dashboard)) {
+    url.search = new URLSearchParams({ next: Route.Admin.Dashboard }).toString()
+  }
 
   return NextResponse.redirect(url)
 }
 
 export const config = {
-  matcher: [ "/((?!api|_next/static|_next/image|.*\\.png$|.*\\.ico$|login|auth|lab/).*)" ],
+  matcher: [ "/((?!api|_next/static|_next/image|.*\\.png$|.*\\.svg$|.*\\.ico$|sw\\.js$|manifest\\.webmanifest$|login|packs/|sounds/|foil/|opening/).*)" ],
 }

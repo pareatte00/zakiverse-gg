@@ -36,9 +36,6 @@ export function useGameSound() {
   const play = useCallback((id: SoundId, opts?: PlayOptions) => {
     soundManager.play(id, opts)
   }, [])
-  const playFrom = useCallback((id: SoundId, offset: number, opts?: PlayOptions) => {
-    soundManager.playFrom(id, offset, opts)
-  }, [])
   const preload = useCallback((...ids: SoundId[]) => {
     soundManager.preload(...ids)
   }, [])
@@ -58,5 +55,5 @@ export function useGameSound() {
     notifyMutedChange(next)
   }, [])
 
-  return { play, playFrom, preload, startScrub, scrub, stopScrub, muted, toggleMute } as const
+  return { play, preload, startScrub, scrub, stopScrub, muted, toggleMute } as const
 }

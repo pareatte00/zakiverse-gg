@@ -34,7 +34,7 @@ export function GameBackdrop() {
             color:             diamond.color,
             animationDuration: `${diamond.seconds}s`,
             animationDelay:    `${diamond.delay}s`,
-            "--drift":           `${diamond.drift}px`,
+            "--drift":         `${diamond.drift}px`,
           } as CSSProperties}
         />
       ))}

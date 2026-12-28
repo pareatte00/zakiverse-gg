@@ -263,7 +263,7 @@ export function EventFrame({ event }: { event: CardEvent }) {
   return (
     <div aria-hidden className={"ev-layer pointer-events-none absolute inset-0 overflow-hidden"}>
       <style>{EVENT_KEYFRAMES}</style>
-      <div className={"absolute inset-[2cqw] rounded-[3.5cqw] border-[0.6cqw]"} style={{ borderColor: color, boxShadow: `0 0 2cqw ${color}, inset 0 0 1.500cqw ${color}` }} />
+      <div className={"absolute inset-[2cqw] rounded-[3.5cqw] border-[0.6cqw] supports-[corner-shape:squircle]:rounded-[6.4cqw]"} style={{ borderColor: color, boxShadow: `0 0 2cqw ${color}, inset 0 0 1.500cqw ${color}` }} />
 
       {flush
         ? (

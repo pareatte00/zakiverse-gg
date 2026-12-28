@@ -1,13 +1,10 @@
 export const Public = {
-  Login:           "/login",
-  DiscordCallback: "/auth/discord/callback",
+  Login: "/login",
 } as const
 
 export const Private = {
   Home:       "/",
   Collection: "/collection",
-  Packs:      "/packs",
-  Shop:       "/shop",
   Profile:    "/profile",
   Admin:      "/admin",
 } as const
@@ -38,7 +35,8 @@ export const Admin = {
     List:   "/admin/check-ins",
     Detail: (id: string) => `/admin/check-ins/${id}` as const,
   },
-  Changes: {
+  Messages: "/admin/messages",
+  Changes:  {
     List:   "/admin/changes",
     Detail: (id: string) => `/admin/changes/${id}` as const,
   },

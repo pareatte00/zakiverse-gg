@@ -1,5 +1,6 @@
 "use server"
 
+import type { CardEvent } from "@/components/game/event-effect"
 import { Cookie } from "@/lib/const/const.cookie"
 import { Env } from "@/lib/const/const.env"
 import { findCookie } from "@/lib/hook/cookie"
@@ -8,9 +9,9 @@ import type { PackConfig } from "./api.pack"
 
 export type BannerType = "standard" | "featured"
 
-export type RotationType = "none" | "weekly" | "monthly"
+export type RotationType = "none" | "daily" | "weekly" | "monthly"
 
-export type RotationOrderMode = "auto" | "manual"
+export type RotationOrderMode = "auto" | "manual" | "random"
 
 export interface PackPoolPackItem {
   id:             string
@@ -25,6 +26,10 @@ export interface PackPoolPackItem {
   pool_id:        string | null
   rotation_order: number | null
   total_cards:    number
+  /** Coins for opening one. */
+  cost:           number
+  /** The event most of its event cards share, null for a normal pack. */
+  event:          CardEvent | null
 }
 
 export interface PackPoolPayload {
@@ -45,8 +50,6 @@ export interface PackPoolPayload {
   rotation_order_mode: RotationOrderMode
   next_rotation_at:    string | null
   last_rotated_at:     string | null
-  preview_days:        number
-  has_preview:         boolean
   packs?:              PackPoolPackItem[]
   created_at:          string
   updated_at:          string
@@ -66,17 +69,6 @@ export async function packPoolFindActiveBanners() {
 
   return await api.get<HttpResponse<PackPoolPayload[]>>({
     url:         "/v1/pack-pool/active",
-    bearerToken: token,
-    serviceKey:  Env.systemServiceKey,
-  })
-}
-
-// User-facing: get next rotation packs for a pool
-export async function packPoolFindNextPacks(id: string) {
-  const token = await findCookie(Cookie.accessToken)
-
-  return await api.get<HttpResponse<PackPoolPackItem[]>>({
-    url:         `/v1/pack-pool/${id}/next-packs`,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
   })

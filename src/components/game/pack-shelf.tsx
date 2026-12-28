@@ -1,0 +1,410 @@
+"use client"
+
+import { GameLoader } from "@/components/game/game-loader"
+import { GameIcon } from "@/components/game/game-icon"
+import { PackInfoPanel } from "@/components/game/pack-info-panel"
+import { calcPackWidth, PackInspectOverlay } from "@/components/game/pack-inspect-overlay"
+import { hasWebGL, LazyPackOpening3D, preparePack } from "@/components/game/pack-opening-3d"
+import { PackOpeningOverlay } from "@/components/game/pack-opening/pack-opening-overlay"
+import type { EnrichedPulledCard } from "@/components/game/pack-opening/use-pack-opening"
+import { usePackOpening } from "@/components/game/pack-opening/use-pack-opening"
+import { PackFlow } from "@/components/game/pack-flow"
+import { EventIcon } from "@/components/game/event-icon"
+import { type CardEvent, EVENTS } from "@/components/game/event-effect"
+import { useChallenges } from "@/components/provider/ChallengeProvider"
+import type { PackPayload } from "@/lib/api/db/api.pack"
+import { packFindOneById } from "@/lib/api/db/api.pack"
+import type { PackPoolPackItem, PackPoolPayload } from "@/lib/api/db/api.pack-pool"
+import { packPoolFindActiveBanners } from "@/lib/api/db/api.pack-pool"
+import { useQuiet } from "@/lib/hook/use-quiet"
+import { useSwipeCode } from "@/lib/hook/use-swipe-code"
+import { useGameSound } from "@/lib/hook/use-game-sound"
+import { timeLeft } from "@/lib/time-left"
+import { cn } from "@/lib/utils"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+
+const MAX_WIDTH = 270
+const MIN_WIDTH = 120
+/** Room for the round buttons, left and right together. */
+const BESIDE = 150
+/** How much taller than wide a pack is, with room to tilt. */
+const PACK_SHAPE = 2
+/** As big as fits, so the page never has to scroll. */
+const fitWidth = ({ width, height }: { width: number, height: number }) => Math.round(Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, width - BESIDE, height / PACK_SHAPE)))
+const DAY_MS = 86_400_000
+/** How often to look for the next packs once their time has come. */
+const REFRESH_MS = 15_000
+/** After this many packs without it, the device cannot do 3D. */
+const MAX_FAILURES = 2
+/** Up to this many packs get a dot, more get a number. */
+const MAX_DOTS = 8
+
+/** A pack that can be opened now, and what its pool says about it. */
+interface ShelfPack extends PackPoolPackItem {
+  /** When it leaves, null while it stays. */
+  endsAt:  string | null
+  /** When other packs take over, null when these stay. */
+  nextAt:  string | null
+  closeAt: string | null
+  isDaily: boolean
+}
+
+const earliest = (...dates: Array<string | null>) => dates.filter((date) => date !== null).sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null
+const toShelf = (pool: PackPoolPayload): ShelfPack[] => {
+  const nextAt = pool.rotation_type === "none" ? null : pool.next_rotation_at
+
+  return (pool.packs ?? []).map((pack) => ({
+    ...pack,
+    endsAt:  earliest(nextAt, pool.close_at),
+    nextAt,
+    closeAt: pool.close_at,
+    isDaily: pool.rotation_type === "daily",
+  }))
+}
+const day = (date: string) => new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric" })
+const hour = (date: string) => new Date(date).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(":00", "")
+/** "at 8 PM" within a day, "on Jan 3 at 8 PM" after that. */
+const when = (date: string) => Date.parse(date) - Date.now() < DAY_MS ? `at ${hour(date)}` : `on ${day(date)} at ${hour(date)}`
+
+/** What happens to these packs, and when. */
+function plan({ closeAt, endsAt, nextAt }: ShelfPack) {
+  if (!endsAt) return "Always open"
+  if (endsAt === closeAt) return `Ends ${when(closeAt)}`
+
+  return `New packs ${when(endsAt)}${closeAt && nextAt ? `, until ${day(closeAt)}` : ""}`
+}
+
+/** What these packs are, and how long they stay. */
+function ShelfHeader({ pack }: { pack: ShelfPack }) {
+  return (
+    <div className={"mx-4 mt-3 flex shrink-0 items-center gap-3"}>
+      <EventIcon event={pack.event} size={36} />
+
+      <div className={"min-w-0 flex-1"}>
+        <h2 className={"text-[1.0625rem]/5.5 font-semibold text-stone-50"}>{pack.name}</h2>
+        <p className={"text-[0.8125rem]/4.5 font-medium text-stone-300"}>{plan(pack)}</p>
+      </div>
+
+      {pack.endsAt && <TimeLeft endsAt={pack.endsAt} event={pack.event} />}
+    </div>
+  )
+}
+
+/** Which of the packs is in the middle. */
+function Dots({ at, count }: { at: number, count: number }) {
+  if (count < 2) return null
+  if (count > MAX_DOTS) return <p className={"text-[0.8125rem]/4.5 font-medium tabular-nums text-stone-300"}>{at + 1} of {count}</p>
+
+  return (
+    <div aria-hidden className={"flex gap-1.5"}>
+      {Array.from({ length: count }, (_, i) => (
+        <span className={cn("h-1.5 w-1.5 rounded-full bg-white/25 transition-[width,background-color] duration-200", i === at && "w-4 bg-stone-50")} key={i} />
+      ))}
+    </div>
+  )
+}
+
+/** Time left, in the colour of the event. */
+function TimeLeft({ endsAt, event }: { endsAt: string, event: CardEvent | null }) {
+  const [ , setTick ] = useState(0)
+
+  useEffect(() => {
+    const id = setInterval(() => setTick((tick) => tick + 1), 30_000)
+
+    return () => clearInterval(id)
+  }, [])
+
+  return (
+    <span
+      aria-label={`${timeLeft(endsAt)} left`}
+      className={"inline-flex h-7 shrink-0 items-center rounded-full bg-black/45 px-3 text-[0.8125rem]/4.5 font-semibold tabular-nums text-stone-50"}
+      style={{ boxShadow: `inset 0 0 0 1px ${event ? EVENTS[event].color : "#a8a29e"}88` }}
+    >
+      {timeLeft(endsAt)}
+    </span>
+  )
+}
+
+/** Every pack that can be opened now, events and normal ones apart, with the opening itself. */
+export function PackShelf() {
+  const [ packWidth, setPackWidth ] = useState<number | null>(null)
+  const measure = useCallback((stage: HTMLDivElement | null) => {
+    if (!stage) return
+
+    const observer = new ResizeObserver(([ entry ]) => setPackWidth(fitWidth(entry.contentRect)))
+
+    observer.observe(stage)
+
+    return () => observer.disconnect()
+  }, [])
+  const [ packs, setPacks ] = useState<ShelfPack[]>([])
+  const [ showEvents, setShowEvents ] = useState(false)
+  const [ at, setAt ] = useState(0)
+  const [ loading, setLoading ] = useState(true)
+  const initialized = useRef(false)
+  const { state, startRevealing, tapReveal, close } = usePackOpening()
+  const [ inspectPack, setInspectPack ] = useState<PackPayload | null>(null)
+  const [ infoPack, setInfoPack ] = useState<PackPayload | null>(null)
+  const [ infoOpen, setInfoOpen ] = useState(false)
+  const [ infoLoading, setInfoLoading ] = useState(false)
+  const { play, muted } = useGameSound()
+  const { countTo, seeOf, unlock } = useChallenges()
+  const handleInfo = useCallback(async (pack: PackPayload) => {
+    seeOf("fine_print", 3, pack.id)
+    setInfoPack(pack)
+    setInfoOpen(true)
+    setInfoLoading(true)
+
+    const { response } = await packFindOneById(pack.id)
+
+    if (response?.payload) {
+      setInfoPack(response.payload)
+    }
+
+    setInfoLoading(false)
+  }, [ seeOf ])
+  /** Whether this device can show the 3D opening. Unknown until the first pack. */
+  const is3D = useRef<boolean | null>(null)
+  const failures = useRef(0)
+  /** The pack that is opened in 3D. The flat one stays under it until it is on screen. */
+  const [ opening, setOpening ] = useState<PackPayload | null>(null)
+  const handleInspect = useCallback((pack: PackPayload) => {
+    play("pack-select")
+    setInspectPack(pack)
+
+    if (is3D.current ??= hasWebGL()) preparePack(pack)
+  }, [ play ])
+
+  useEffect(() => {
+    if (initialized.current) return
+
+    initialized.current = true
+
+    void (async () => {
+      const { response } = await packPoolFindActiveBanners()
+      const loaded = (response?.payload ?? []).flatMap(toShelf)
+
+      setPacks(loaded)
+      setShowEvents(loaded.length > 0 && loaded.every((pack) => pack.event))
+      setLoading(false)
+    })()
+  }, [])
+
+  // The next packs come by themselves, but never under a pack that is being opened.
+  const isBusy = !!inspectPack || !!opening || infoOpen || state.phase !== "idle"
+
+  useEffect(() => {
+    if (isBusy || !packs.some((pack) => pack.endsAt)) return
+
+    const id = setInterval(async () => {
+      if (document.hidden || !packs.some((pack) => pack.endsAt && Date.parse(pack.endsAt) <= Date.now())) return
+
+      const { response } = await packPoolFindActiveBanners()
+
+      if (response?.payload) setPacks(response.payload.flatMap(toShelf))
+    }, REFRESH_MS)
+
+    return () => clearInterval(id)
+  }, [ isBusy, packs ])
+
+  const shown = useMemo(() => packs.filter((pack) => !!pack.event === showEvents), [ packs, showEvents ])
+  const pack = shown[at] ?? shown[0]
+  const lastOpenedPackRef = useRef<PackPayload | null>(null)
+  const [ returningFromOpen, setReturningFromOpen ] = useState(false)
+  const [ run, setRun ] = useState<{ packs: EnrichedPulledCard[][], at: number, isOver: boolean } | null>(null)
+  const handlePulled = useCallback((packs: EnrichedPulledCard[][]) => {
+    if (muted) packs.forEach(() => countTo("silent", 10))
+
+    setRun({ packs, at: 0, isOver: false })
+    if (is3D.current) setOpening(inspectPack)
+  }, [ countTo, inspectPack, muted ])
+  /** From the torn pack to its cards, one by one or all together. */
+  const showCards = useCallback((isSkipped: boolean) => {
+    const opened = inspectPack ?? opening
+
+    if (!opened || !run) return
+
+    lastOpenedPackRef.current = opened
+    setInspectPack(null)
+    setOpening(null)
+    startRevealing(opened.id, opened.name, opened.image, run.packs[run.at], isSkipped)
+  }, [ inspectPack, opening, run, startRevealing ])
+  const handleOpened = useCallback(() => showCards(false), [ showCards ])
+  // Must stay the same function: the overlay starts over when it changes, also halfway through an opening.
+  const handleEntryDone = useCallback(() => setReturningFromOpen(false), [])
+  const handleClose = useCallback(() => {
+    close()
+    setRun(null)
+
+    if (lastOpenedPackRef.current) {
+      const pack = lastOpenedPackRef.current
+
+      lastOpenedPackRef.current = null
+
+      setTimeout(() => {
+        setReturningFromOpen(true)
+        setInspectPack(pack)
+      }, 350)
+    }
+  }, [ close ])
+  const isRun = !!run && run.packs.length > 1 && !run.isOver
+  const handleSkipAll = () => {
+    if (!run) return
+
+    setRun({ ...run, isOver: true })
+    const opened = inspectPack ?? opening ?? lastOpenedPackRef.current
+
+    if (!opened) return
+
+    lastOpenedPackRef.current = opened
+    setInspectPack(null)
+    setOpening(null)
+    startRevealing(opened.id, opened.name, opened.image, run.packs.flat(), true)
+  }
+  /** After the cards of a pack comes the next one, and after the last all of them. */
+  const handleContinue = () => {
+    if (!isRun || !run) {
+      handleClose()
+    }
+    else if (run.at === run.packs.length - 1) {
+      setRun({ ...run, isOver: true })
+    }
+    else {
+      setRun({ ...run, at: run.at + 1 })
+      close()
+      setInspectPack(lastOpenedPackRef.current)
+      if (is3D.current) setOpening(lastOpenedPackRef.current)
+    }
+  }
+  const runBar = isRun ? { at: run.at, total: run.packs.length, onSkipAll: handleSkipAll } : undefined
+
+  useQuiet(inspectPack !== null || opening !== null || state.phase !== "idle")
+  useSwipeCode(() => unlock("code"))
+
+  // Scroll lock when inspect overlay is open
+  useEffect(() => {
+    if (inspectPack || opening) {
+      document.body.style.overflow = "hidden"
+    }
+    else {
+      document.body.style.overflow = ""
+    }
+
+    return () => {
+      document.body.style.overflow = ""
+    }
+  }, [ inspectPack, opening ])
+
+  if (loading) {
+    return (
+      <div className={"flex flex-col items-center justify-center py-20"}>
+        <GameLoader size={44} />
+        <p className={"mt-3 text-[0.9375rem]/5 text-stone-400"}>Loading packs...</p>
+      </div>
+    )
+  }
+
+  if (packs.length === 0) {
+    return (
+      <div className={"flex flex-col items-center justify-center py-20"}>
+        <GameIcon name={"pack-normal"} size={56} />
+        <p className={"mt-3 text-[0.9375rem]/5 text-stone-400"}>No packs available right now.</p>
+        <p className={"mt-1 text-[0.8125rem]/4.5 text-stone-400"}>Check back soon!</p>
+      </div>
+    )
+  }
+
+  return (
+    <>
+      <section aria-label={"Packs"} className={"pack-page flex flex-col pt-2"}>
+        <div className={"mx-4 flex shrink-0 rounded-full bg-black/35 p-1"}>
+          {[ false, true ].map((value) => (
+            <button
+              aria-pressed={showEvents === value}
+              className={cn("flex h-12 flex-1 items-center justify-center gap-2 rounded-full border border-transparent text-[0.9375rem]/5 font-semibold text-stone-300", showEvents === value && "glass-island-thumb text-stone-50")}
+              key={String(value)}
+              type={"button"}
+              onClick={() => {
+                setShowEvents(value)
+                setAt(0)
+              }}
+            >
+              {value ? <EventIcon event={packs.find((item) => item.event)?.event ?? "new_year"} size={24} /> : <EventIcon size={24} />}
+              {value ? "Events" : "Packs"}
+            </button>
+          ))}
+        </div>
+
+        {pack
+          ? (
+            <>
+              <ShelfHeader pack={pack} />
+
+              {/* The shadow under the packs may reach over the dots */}
+              <div className={"mt-2 flex min-h-0 flex-1 items-center"} ref={measure}>
+                {packWidth !== null && (
+                  <div className={"-mb-6 w-full"}>
+                    <PackFlow isPaused={isBusy} key={shown.map((item) => item.id).join()} packs={shown} width={packWidth} onChange={setAt} onSelect={(item) => handleInspect(item)} />
+                  </div>
+                )}
+              </div>
+
+              <div className={"relative flex h-4.5 shrink-0 items-center justify-center"}>
+                <Dots at={shown.indexOf(pack)} count={shown.length} />
+              </div>
+            </>
+          )
+          : (
+            <div className={"flex flex-col items-center py-20"}>
+              <EventIcon size={56} />
+              <p className={"mt-3 text-[0.9375rem]/5 text-stone-300"}>{showEvents ? "No event right now." : "No normal packs right now."}</p>
+            </div>
+          )}
+      </section>
+
+      {state.phase === "idle" && inspectPack && (
+        <PackInspectOverlay
+          isHeld={!!opening}
+          nextCards={isRun && run.at > 0 ? run.packs[run.at] : undefined}
+          pack={inspectPack}
+          run={runBar}
+          skipEntry={returningFromOpen}
+          onClose={() => setInspectPack(null)}
+          onEntryDone={handleEntryDone}
+          onInfo={() => handleInfo(inspectPack)}
+          onOpened={handleOpened}
+          onPulled={handlePulled}
+          onSkipPack={() => showCards(true)}
+        />
+      )}
+
+      {opening && run && (
+        <LazyPackOpening3D
+          cards={run.packs[run.at]}
+          key={run.at}
+          nextCards={run.packs[run.at + 1]}
+          pack={opening}
+          run={runBar}
+          startWidth={calcPackWidth()}
+          onDone={() => showCards(true)}
+          onFail={() => {
+            // One bad moment is no reason to miss the next pack in 3D
+            is3D.current = ++failures.current < MAX_FAILURES
+            setOpening(null)
+          }}
+          onShown={() => setInspectPack(null)}
+        />
+      )}
+
+      <PackOpeningOverlay
+        allPacks={run?.isOver ? run.packs : undefined}
+        run={runBar}
+        state={state}
+        onClose={handleContinue}
+        onTapReveal={tapReveal}
+      />
+
+      <PackInfoPanel loading={infoLoading} open={infoOpen} pack={infoPack} onOpenChange={setInfoOpen} />
+    </>
+  )
+}

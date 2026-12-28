@@ -12,6 +12,11 @@ export interface CardConfig {
   background_image?: string
 }
 
+export interface CardPackPayload {
+  id:   string
+  name: string
+}
+
 export interface CardPayload {
   id:        string
   mal_id:    number
@@ -24,6 +29,9 @@ export interface CardPayload {
   event:     CardEvent | null
   favorite:  number
   is_owned?: boolean
+  level?:    number | null
+  /** The packs that hold the card. Player list only. */
+  packs?:    CardPackPayload[]
   anime:     AnimePayload
 }
 
@@ -32,7 +40,7 @@ export interface PaginationQuery {
   page_size: number
 }
 
-export type CardSortField = "name" | "rarity" | "favorite"
+export type CardSortField = "name" | "rarity" | "favorite" | "obtained_at" | "level"
 
 export type CardSortOrder = "asc" | "desc"
 
@@ -41,6 +49,10 @@ export interface CardFindAllQuery extends PaginationQuery {
   rarity?:         Rarity
   tag_id?:         string
   anime_id?:       string
+  /** true for cards the player has, false for the missing ones. Player list only. */
+  owned?:          boolean
+  /** Player list only. */
+  event?:          CardEvent
   sort_by?:        CardSortField
   sort_direction?: CardSortOrder
 }
@@ -51,6 +63,36 @@ export async function cardFindAll(query: CardFindAllQuery) {
   return await api.get<HttpResponse<CardPayload[]>>({
     url:         "/v1/card",
     params:      query,
+    bearerToken: token,
+    serviceKey:  Env.systemServiceKey,
+  })
+}
+
+export interface CardPrizePayload {
+  /** Coins for a card at the top level, by rarity. */
+  prizes:   Record<Rarity, number>
+  /** Cards at the top level whose prize was not claimed. */
+  card_ids: string[]
+  /** What those pay together. */
+  coin:     number
+}
+
+export async function cardFindPrizes() {
+  const token = await findCookie(Cookie.accessToken)
+
+  return await api.get<HttpResponse<CardPrizePayload>>({
+    url:         "/v1/card/prize",
+    bearerToken: token,
+    serviceKey:  Env.systemServiceKey,
+  })
+}
+
+/** Claims every prize that is ready, and answers with the coins the player has now. */
+export async function cardClaimPrizes() {
+  const token = await findCookie(Cookie.accessToken)
+
+  return await api.post<HttpResponse<{ coin: number }>>({
+    url:         "/v1/card/prize/claim",
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
   })

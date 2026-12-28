@@ -1,23 +1,29 @@
 "use client"
 
+import { GameLoader } from "@/components/game/game-loader"
 import { useGameSound } from "@/lib/hook/use-game-sound"
 import { AnimatePresence, motion } from "framer-motion"
-import { Loader2, Volume2, VolumeX } from "lucide-react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { CardReveal } from "./card-reveal"
+import { MuteButton } from "./mute-button"
 import { PullSummary } from "./pull-summary"
-import type { PackOpeningState } from "./use-pack-opening"
+import { type PackRun, RunBar } from "./run-bar"
+import type { EnrichedPulledCard, PackOpeningState } from "./use-pack-opening"
 
 const SKIP_FAN_DELAY_MS = 120
 
 interface PackOpeningOverlayProps {
   state:       PackOpeningState
+  /** Set while more than one pack is being opened. */
+  run?:        PackRun
+  /** Every pack of the run, once it is over. */
+  allPacks?:   EnrichedPulledCard[][]
   onTapReveal: () => void
   onClose:     () => void
 }
 
-export function PackOpeningOverlay({ state, onTapReveal, onClose }: PackOpeningOverlayProps) {
-  const { play, muted, toggleMute } = useGameSound()
+export function PackOpeningOverlay({ state, run, allPacks, onTapReveal, onClose }: PackOpeningOverlayProps) {
+  const { play } = useGameSound()
   const exitDirRef = useRef<"left" | "right" | "up">("right")
   const [ skipping, setSkipping ] = useState(false)
   const handleAdvance = useCallback((dir?: "left" | "right") => {
@@ -61,38 +67,26 @@ export function PackOpeningOverlay({ state, onTapReveal, onClose }: PackOpeningO
           animate={{ opacity: 1 }}
           className={"fixed inset-0 z-[70] bg-black/95"}
           exit={{ opacity: 0 }}
-          initial={{ opacity: state.phase === "revealing" ? 1 : 0 }}
+          initial={{ opacity: state.phase === "loading" ? 0 : 1 }}
           transition={{ duration: 0.3 }}
         >
-          {/* Mute toggle */}
-          <button
-            className={"absolute right-4 top-4 z-10 rounded-full bg-stone-800/60 p-2 text-stone-400 transition-colors hover:bg-stone-700/80 hover:text-stone-200"}
-            type={"button"}
-            onClick={(e) => {
-              e.stopPropagation()
-              toggleMute()
-            }}
-          >
-            {muted
-              ? <VolumeX className={"h-4 w-4"} />
-              : <Volume2 className={"h-4 w-4"} />}
-          </button>
+          <MuteButton />
 
           {/* Loading state */}
           {state.phase === "loading" && (
             <div className={"flex h-full flex-col items-center justify-center gap-3"}>
-              <Loader2 className={"h-8 w-8 animate-spin text-amber-500"} />
-              <p className={"text-sm text-stone-500"}>Opening pack...</p>
+              <GameLoader size={56} />
+              <p className={"text-[0.9375rem]/5 text-stone-400"}>Opening pack...</p>
             </div>
           )}
 
           {/* Error state */}
           {state.phase === "error" && (
             <div className={"flex h-full flex-col items-center justify-center gap-4"}>
-              <p className={"text-sm text-red-400"}>{state.error}</p>
+              <p className={"text-[0.9375rem]/5 text-red-400"}>{state.error}</p>
 
               <button
-                className={"rounded-lg bg-stone-800 px-4 py-2 text-sm text-stone-300 transition-colors hover:bg-stone-700"}
+                className={"rounded-full bg-stone-800 h-11 px-5 text-[0.9375rem]/5 text-stone-300 transition-colors hover:bg-stone-700"}
                 type={"button"}
                 onClick={onClose}
               >
@@ -131,10 +125,14 @@ export function PackOpeningOverlay({ state, onTapReveal, onClose }: PackOpeningO
           {/* Summary phase */}
           {state.phase === "summary" && (
             <PullSummary
-              cards={state.pulledCards}
+              hasBar={!!run && run.at < run.total - 1}
+              key={allPacks ? "all" : "pack"}
+              packs={allPacks ?? [ state.pulledCards ]}
               onClose={onClose}
             />
           )}
+
+          {run && <RunBar run={run} onSkipPack={state.phase === "revealing" ? handleSkipAll : undefined} />}
         </motion.div>
       )}
     </AnimatePresence>

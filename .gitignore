@@ -99,3 +99,6 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 start.sh
 
 CLAUDE.md
+
+# choices made on the lab pages
+/.lab

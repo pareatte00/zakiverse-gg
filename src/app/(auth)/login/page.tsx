@@ -1,22 +1,11 @@
 "use client"
 
 import { GameButton } from "@/components/game/game-button"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Label } from "@/components/ui/label"
-import { rememberAdminLogin, signInWithGoogle } from "@/lib/auth/sign-in"
+import { signInWithGoogle } from "@/lib/auth/sign-in"
 import { rememberLoginReturn } from "@/lib/login-return"
-import { DiscordLogoIcon } from "@radix-ui/react-icons"
-import { Shield } from "lucide-react"
-import Link from "next/link"
+import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
-
-const DISCORD_AUTH_URL = `https://discord.com/oauth2/authorize?${new URLSearchParams({
-  client_id:     process.env.NEXT_PUBLIC_DISCORD_CLIENT_ID!,
-  redirect_uri:  process.env.NEXT_PUBLIC_DISCORD_REDIRECT_URI!,
-  response_type: "code",
-  scope:         "identify email",
-}).toString()}`
 
 function GoogleLogo() {
   return (
@@ -31,17 +20,11 @@ function GoogleLogo() {
 
 export default function LoginPage() {
   const router = useRouter()
-  const [ adminLogin, setAdminLogin ] = useState(false)
   const [ busy, setBusy ] = useState(false)
   const [ error, setError ] = useState("")
 
-  function rememberChoices() {
-    rememberLoginReturn(new URLSearchParams(window.location.search).get("next"))
-    rememberAdminLogin(adminLogin)
-  }
-
   async function handleGoogle() {
-    rememberChoices()
+    rememberLoginReturn(new URLSearchParams(window.location.search).get("next"))
     setError("")
     setBusy(true)
 
@@ -66,26 +49,21 @@ export default function LoginPage() {
   return (
     <div className={"flex min-h-screen flex-col items-center justify-center px-8"}>
       {/* Title */}
-      <div className={"mb-16 text-center"}>
+      <div className={"mb-16 flex flex-col items-center text-center"}>
+        <Image priority alt={""} className={"mb-6"} draggable={false} height={112} src={"/logo.svg"} width={112} />
+
         <h1 className={"text-4xl font-bold tracking-wider text-stone-100"}>
           ZAKIVERSE
         </h1>
 
-        <p className={"mt-2 text-sm tracking-widest text-stone-500"}>
-          Collect. Battle. Trade.
+        <p className={"mt-2 text-[0.9375rem]/5 tracking-widest text-stone-400"}>
+          Collect. Level up. Show off.
         </p>
       </div>
 
-      {/* Sign-in buttons */}
-      <GameButton asChild className={"w-full"} variant={"discord"}>
-        <Link href={DISCORD_AUTH_URL} onClick={rememberChoices}>
-          <DiscordLogoIcon className={"h-5 w-5"} />
-          Login with Discord
-        </Link>
-      </GameButton>
-
+      {/* Sign-in button */}
       <GameButton
-        className={"mt-4 w-full rounded-2xl bg-white text-stone-800 shadow-[0_4px_0_0_#a8a29e] hover:shadow-[0_4px_0_0_#a8a29e,0_8px_16px_rgba(255,255,255,0.12)]"}
+        className={"w-full bg-white text-stone-800 shadow-[0_4px_0_0_#a8a29e] hover:shadow-[0_4px_0_0_#a8a29e,0_8px_16px_rgba(255,255,255,0.12)]"}
         disabled={busy}
         type={"button"}
         onClick={() => void handleGoogle()}
@@ -94,26 +72,10 @@ export default function LoginPage() {
         {busy ? "Signing in…" : "Continue with Google"}
       </GameButton>
 
-      {error && <p className={"mt-5 text-center text-sm text-red-300"} role={"alert"}>{error}</p>}
-
-      {/* Admin login checkbox */}
-      <Label
-        className={"mt-6 flex cursor-pointer items-center gap-2 text-sm font-normal text-stone-500 transition-colors hover:text-stone-400"}
-        htmlFor={"admin-login"}
-      >
-        <Checkbox
-          checked={adminLogin}
-          className={"border-stone-600 bg-stone-800 data-[state=checked]:bg-amber-500 data-[state=checked]:text-stone-900"}
-          id={"admin-login"}
-          onCheckedChange={(checked) => setAdminLogin(checked === true)}
-        />
-
-        <Shield className={"h-3.5 w-3.5"} />
-        Sign in to Admin Dashboard
-      </Label>
+      {error && <p className={"mt-5 text-center text-[0.9375rem]/5 text-red-300"} role={"alert"}>{error}</p>}
 
       {/* Footer */}
-      <p className={"mt-12 text-xs text-stone-600"}>
+      <p className={"mt-12 text-[0.8125rem]/4.5 text-stone-400"}>
         By logging in, you agree to our terms of service.
       </p>
     </div>

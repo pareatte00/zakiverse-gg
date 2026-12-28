@@ -6,12 +6,12 @@ import { findCookie } from "@/lib/hook/cookie"
 import { api, HttpResponse } from "./api"
 
 export interface AccountMePayload {
-  id:         string
-  discord_id: string | null
-  username:   string
-  email:      string
-  avatar:     string | null
-  role:       string
+  id:             string
+  username:       string
+  /** False while the name is one the game made up. */
+  is_name_chosen: boolean
+  email:          string
+  role:           string
 }
 
 export async function accountGetMe() {

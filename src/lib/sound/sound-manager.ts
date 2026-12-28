@@ -1,6 +1,9 @@
-import { AUDIO_SOUNDS, SYNTHS } from "./synths"
+import { AUDIO_SOUNDS } from "./sounds"
 
-export type SoundId = keyof typeof SYNTHS | keyof typeof AUDIO_SOUNDS
+export type SoundId = keyof typeof AUDIO_SOUNDS
+
+/** These have a tune, so only one of them plays at a time. */
+const hasTune = (id: SoundId) => id.startsWith("reveal-")
 
 interface PlayOptions {
   volume?: number // 0-1, default 1
@@ -22,9 +25,11 @@ class SoundManager {
   private buffers = new Map<string, AudioBuffer>()
   private loading = new Map<string, Promise<AudioBuffer | null>>()
   private scrubs = new Map<string, ScrubState>()
+  private played = new Map<SoundId, number>()
+  private tune:   GainNode | null = null
 
   constructor() {
-    this.muted = typeof localStorage !== "undefined" && localStorage.getItem("sound-muted") === "true"
+    this.muted = typeof window !== "undefined" && localStorage.getItem("sound-muted") === "true"
     this.volume = 1
   }
 
@@ -41,6 +46,9 @@ class SoundManager {
     catch {
       return null
     }
+
+    // All of them at once, so that only the very first sound has to wait for its file
+    for (const url of Object.values(AUDIO_SOUNDS)) void this.loadBuffer(url)
 
     return this.ctx
   }
@@ -77,7 +85,7 @@ class SoundManager {
   }
 
   /** Play an AudioBuffer one-shot */
-  private playBuffer(buffer: AudioBuffer, opts?: PlayOptions) {
+  private playBuffer(id: SoundId, buffer: AudioBuffer, opts?: PlayOptions) {
     const ctx = this.ctx
     if (!ctx || !this.master) return
 
@@ -91,34 +99,11 @@ class SoundManager {
     gain.gain.value = opts?.volume ?? 1
     source.connect(gain).connect(this.master)
     source.start()
-  }
 
-  /** Play an audio file starting from a time offset (seconds from end if negative) */
-  playFrom(id: SoundId, offset: number, opts?: PlayOptions) {
-    if (this.muted) return
+    if (!hasTune(id)) return
 
-    const ctx = this.ensureContext()
-    if (!ctx || !this.master) return
-
-    if (ctx.state === "suspended") void ctx.resume()
-
-    const audioUrl = AUDIO_SOUNDS[id as keyof typeof AUDIO_SOUNDS]
-    if (!audioUrl) return
-
-    const buffer = this.buffers.get(audioUrl)
-    if (!buffer) return
-
-    const start = offset < 0 ? Math.max(0, buffer.duration + offset) : offset
-    const source = ctx.createBufferSource()
-
-    source.buffer = buffer
-    source.playbackRate.value = opts?.rate ?? 1
-
-    const gain = ctx.createGain()
-
-    gain.gain.value = opts?.volume ?? 1
-    source.connect(gain).connect(this.master)
-    source.start(0, start)
+    this.tune?.gain.setTargetAtTime(0, ctx.currentTime, 0.08)
+    this.tune = gain
   }
 
   /** Preload audio files so they play instantly later */
@@ -126,7 +111,7 @@ class SoundManager {
     this.ensureContext()
 
     for (const id of ids) {
-      const url = AUDIO_SOUNDS[id as keyof typeof AUDIO_SOUNDS]
+      const url = AUDIO_SOUNDS[id]
       if (url) void this.loadBuffer(url)
     }
   }
@@ -142,7 +127,7 @@ class SoundManager {
 
     if (ctx.state === "suspended") void ctx.resume()
 
-    const audioUrl = AUDIO_SOUNDS[id as keyof typeof AUDIO_SOUNDS]
+    const audioUrl = AUDIO_SOUNDS[id]
     if (!audioUrl) return null
 
     const buffer = this.buffers.get(audioUrl)
@@ -231,39 +216,25 @@ class SoundManager {
       void ctx.resume()
     }
 
-    // Check audio files first
-    const audioUrl = AUDIO_SOUNDS[id as keyof typeof AUDIO_SOUNDS]
+    // Twice at the same moment is only louder, and React runs effects twice in development
+    const now = performance.now()
 
-    if (audioUrl) {
-      const cached = this.buffers.get(audioUrl)
+    if (now - (this.played.get(id) ?? -1000) < 30) return
 
-      if (cached) {
-        this.playBuffer(cached, opts)
-      }
-      else {
-        void this.loadBuffer(audioUrl).then((buf) => {
-          if (buf) this.playBuffer(buf, opts)
-        })
-      }
+    this.played.set(id, now)
+
+    const url = AUDIO_SOUNDS[id]
+    const cached = this.buffers.get(url)
+
+    if (cached) {
+      this.playBuffer(id, cached, opts)
 
       return
     }
 
-    // Fall back to synth
-    const synth = SYNTHS[id as keyof typeof SYNTHS]
-    if (!synth) return
-
-    const gain = ctx.createGain()
-
-    gain.gain.value = opts?.volume ?? 1
-    gain.connect(this.master)
-
-    try {
-      synth(ctx, gain, opts?.rate)
-    }
-    catch {
-      // Synthesis error — silently skip
-    }
+    void this.loadBuffer(url).then((buffer) => {
+      if (buffer) this.playBuffer(id, buffer, opts)
+    })
   }
 
   setMuted(muted: boolean) {
@@ -273,7 +244,7 @@ class SoundManager {
       this.master.gain.value = muted ? 0 : this.volume
     }
 
-    if (typeof localStorage !== "undefined") {
+    if (typeof window !== "undefined") {
       localStorage.setItem("sound-muted", String(muted))
     }
   }

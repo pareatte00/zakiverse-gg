@@ -12,17 +12,19 @@ export type CheckInType = "recurring" | "streak" | "calendar"
 export type CheckInResetPolicy = "rolling" | "daily_reset" | "weekly_reset" | "monthly_reset"
 
 export interface CheckInStatus {
-  can_claim:    boolean
+  can_claim:     boolean
   next_claim_at: string | null
-  streak:       number
-  claim_count:  number
+  streak:        number
+  claim_count:   number
 }
 
 export interface CheckInReward {
-  claim?:  string
-  day?:    number
-  type:    string
-  amount:  number
+  claim?:       string
+  day?:         number
+  type:         string
+  amount:       number
+  /** Echo tickets on top of the amount. */
+  echo_ticket?: number
 }
 
 export interface CheckInPlanPayload {

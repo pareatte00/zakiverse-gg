@@ -2,6 +2,8 @@
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
+/* Narrow phones. Text keeps its size there, so the things around it give way. */
+@custom-variant small (@media (width < 375px));
 
 @theme inline {
   --color-background: var(--background);
@@ -30,10 +32,11 @@
   --color-chart-3: var(--chart-3);
   --color-chart-2: var(--chart-2);
   --color-chart-1: var(--chart-1);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) * 0.625);
+  --radius-md: calc(var(--radius) * 0.875);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: calc(var(--radius) * 1.25);
+  --radius-2xl: calc(var(--radius) * 1.5);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -94,7 +97,8 @@
 
 :root {
   --font-main: "Outfit", sans-serif;
-  --radius: 0.5rem;
+  /* Panels are generously round; buttons and fields are full pills. */
+  --radius: 1rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -200,6 +204,37 @@
   }
 }
 
+/* iPhone-style corners: the curve eases in. Browsers without corner-shape (Safari, Firefox)
+   keep plain round corners; cards and packs are cut with smoothCorners() instead. */
+@supports (corner-shape: squircle) {
+  :root {
+    /* A smooth corner looks tighter than a round one of the same size. */
+    --radius: 1.75rem;
+  }
+  @layer base {
+    *,
+    ::before,
+    ::after {
+      corner-shape: squircle;
+    }
+    /* Circles and pills stay true circles and pills. */
+    [class*="rounded-full"],
+    [class*="rounded-l-full"],
+    [class*="rounded-r-full"],
+    .game-backdrop-light,
+    .glass-island {
+      corner-shape: round;
+    }
+    .rounded-\[inherit\] {
+      corner-shape: inherit;
+    }
+  }
+}
+/* For a glow or cover that has to match a shape cut with smoothCorners(). */
+@utility corner-round {
+  corner-shape: round;
+}
+
 /* All interactive elements get pointer cursor */
 a,
 button,
@@ -279,6 +314,32 @@ summary {
   }
 }
 
+/* The player app scrolls like a phone app. A visible scrollbar comes and goes with the page
+   length, and each time it pushed the centred app sideways. */
+html:has(.game-shell),
+html:has(.game-shell) .overflow-y-auto {
+  scrollbar-width: none;
+}
+
+/* The packs on Home fill the screen between the two bars, so there is nothing to scroll. Takes back the
+   room that the layout leaves under every page. */
+.pack-page {
+  --under: calc(5rem + max(0.75rem, var(--safe-bottom)));
+  height: calc(100dvh - 5rem - var(--safe-top) - var(--under));
+  margin-bottom: calc(var(--under) - 10rem - var(--safe-bottom));
+}
+
+/* Under the 3D opening */
+html[data-covered] .game-shell {
+  visibility: hidden;
+}
+
+/* The notch and the home bar of a phone, 0 where there is none */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
 /* Floating glass bars of the player app */
 .glass-island {
   border-radius: 9999px;
@@ -291,6 +352,17 @@ summary {
     0 12px 32px -8px rgb(0 0 0 / 0.65);
 }
 
+/* Menus of the player app. Darker than the bars, so text stays readable over card art */
+.glass-panel {
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, rgb(41 37 36 / 0.72), rgb(18 16 15 / 0.82));
+  backdrop-filter: blur(24px) saturate(180%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.16),
+    0 16px 40px -8px rgb(0 0 0 / 0.7);
+}
+
 /* The selected tab: a brighter piece of glass that slides between tabs */
 .glass-island-thumb {
   border: 1px solid rgb(255 255 255 / 0.32);
@@ -300,10 +372,163 @@ summary {
   border-color: rgb(253 230 138 / 0.45);
   background: linear-gradient(180deg, rgb(245 158 11 / 0.32), rgb(245 158 11 / 0.16));
 }
+/* Takes the text colour of the button it sits in */
+.glass-island-thumb-tint {
+  border-color: color-mix(in srgb, currentColor 50%, transparent);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, currentColor 34%, transparent),
+    color-mix(in srgb, currentColor 16%, transparent)
+  );
+}
 
 @media (prefers-reduced-transparency: reduce) {
-  .glass-island {
+  .glass-island,
+  .glass-panel {
     background: #292524;
     backdrop-filter: none;
+  }
+}
+
+/* A card's level: the gem's colours drift, and static crackles around the top one */
+.card-level-drift {
+  animation: card-level-drift 6s linear infinite;
+}
+@keyframes card-level-drift {
+  from { transform: translate(-50%, -50%); }
+  to { transform: none; }
+}
+/* A strike keeps its shape: a ring around the gem opens to let it out, and closes from the gem to let it go */
+@property --strike-tail {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --strike-tip {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+.card-level-strike {
+  opacity: 0;
+  mask-image: radial-gradient(circle at 24cqw 27cqw, transparent var(--strike-tail), #000 calc(var(--strike-tail) + 30cqw), #000 calc(var(--strike-tip) - 10cqw), transparent var(--strike-tip));
+  animation: card-level-strike 18s linear infinite;
+}
+/* Shares of the 18 seconds: 0.5% is 90ms */
+@keyframes card-level-strike {
+  0% { --strike-tail: -30cqw; --strike-tip: 10cqw; opacity: 1; }
+  0.7% { --strike-tip: 170cqw; opacity: 1; }
+  0.95% { opacity: 0.45; }
+  1.2% { opacity: 1; }
+  1.7% { opacity: 0.6; }
+  1.95% { --strike-tail: -30cqw; opacity: 1; }
+  4.6% { --strike-tail: 130cqw; opacity: 0.55; }
+  5.2%, 100% { --strike-tail: 150cqw; --strike-tip: 170cqw; opacity: 0; }
+}
+.card-level-still * {
+  animation: none;
+}
+.card-pop {
+  animation: card-pop 0.18s ease-out both;
+}
+@keyframes card-pop {
+  0% { transform: scale(0); }
+  60% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+/* A level up: the gem lifts a little while light sweeps over it, and behind the light it is the new one */
+.card-gem {
+  animation: card-gem var(--gem-time, 0.8s) both;
+}
+@keyframes card-gem {
+  0% { transform: none; animation-timing-function: ease-out; }
+  30% { transform: translate(-1cqw, -3cqw) scale(1.25) rotate(-10deg); animation-timing-function: ease-in-out; }
+  72% { transform: translate(2cqw, -2cqw) scale(1.25) rotate(8deg); animation-timing-function: ease-in-out; }
+  100% { transform: none; }
+}
+.card-gem-old {
+  opacity: 0;
+  animation: card-gem-old var(--gem-time, 0.8s) linear backwards;
+}
+@keyframes card-gem-old {
+  0%, 22% { clip-path: polygon(0% 0, 160% 0, 160% 100%, -30% 100%); opacity: 1; }
+  72%, 100% { clip-path: polygon(130% 0, 160% 0, 160% 100%, 100% 100%); opacity: 1; }
+}
+.card-gem-shine {
+  opacity: 0;
+  animation: card-gem-shine var(--gem-time, 0.8s) linear backwards;
+}
+@keyframes card-gem-shine {
+  0%, 22% { clip-path: polygon(-12% 0, 12% 0, -18% 100%, -42% 100%); opacity: 1; }
+  72%, 100% { clip-path: polygon(118% 0, 142% 0, 112% 100%, 88% 100%); opacity: 1; }
+}
+/* Reaching the top level on a big card: it winds up, spins around and lands, 1.35 seconds */
+.card-max-spin {
+  transform-style: preserve-3d;
+  animation: card-max-spin 1.35s both;
+}
+@keyframes card-max-spin {
+  0% { transform: perspective(900px); animation-timing-function: ease-in-out; }
+  13% { transform: perspective(900px) translateY(6px) rotateY(-24deg) scale(0.96); animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0.6); }
+  44% { transform: perspective(900px) translateY(-26px) rotateY(180deg) scale(1.1); animation-timing-function: cubic-bezier(0.25, 0.4, 0.5, 1); }
+  73% { transform: perspective(900px) translateY(0) rotateY(368deg) scale(1.02); animation-timing-function: ease-out; }
+  84% { transform: perspective(900px) translateY(3px) rotateY(356deg) scale(0.98); animation-timing-function: ease-in-out; }
+  100% { transform: perspective(900px) rotateY(360deg); }
+}
+/* Its gem grows with the spin, lands with it, and turns under the light that changes it: 1.95 seconds */
+.card-gem-spin {
+  animation: card-gem-spin 1.95s both;
+}
+@keyframes card-gem-spin {
+  0% { transform: none; animation-timing-function: ease-in-out; }
+  9% { transform: scale(0.8) rotate(-14deg); animation-timing-function: ease-in-out; }
+  30% { transform: scale(1.6) rotate(0deg); }
+  46% { transform: scale(1.6); animation-timing-function: ease-out; }
+  53% { transform: scale(1.35) rotate(-10deg); animation-timing-function: ease-in-out; }
+  74% { transform: scale(1.45) rotate(8deg); animation-timing-function: ease-in-out; }
+  91% { transform: scale(0.92); animation-timing-function: ease-out; }
+  100% { transform: none; }
+}
+.card-max-sweep {
+  opacity: 0;
+  background: linear-gradient(90deg, transparent, rgb(103 232 249 / 0.55) 25%, rgb(255 255 255 / 0.9) 50%, rgb(244 114 182 / 0.55) 75%, transparent);
+  animation: card-max-sweep 0.75s 1.3s cubic-bezier(0.4, 0, 0.6, 1);
+}
+@keyframes card-max-sweep {
+  from { transform: translateX(-130%) rotate(24deg); opacity: 1; }
+  to { transform: translateX(190%) rotate(24deg); opacity: 1; }
+}
+/* The lightning of the top level waits for its gem */
+.card-gem-after {
+  animation: card-gem-after var(--gem-time, 0.8s) step-end both;
+}
+@keyframes card-gem-after {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-level *,
+  .card-max-spin,
+  .card-gem-spin,
+  .card-pop {
+    animation: none;
+  }
+  .card-level-strike {
+    display: none;
+  }
+}
+
+/* The logo turning while something loads */
+.game-loader {
+  animation: game-loader 1.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+@keyframes game-loader {
+  to {
+    transform: perspective(200px) rotateY(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .game-loader {
+    animation: none;
   }
 }

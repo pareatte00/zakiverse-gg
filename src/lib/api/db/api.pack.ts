@@ -30,6 +30,7 @@ export interface PackCardPayload {
   event:         CardEvent | null
   is_owned?:     boolean
   level?:        number | null
+  obtained_at?:  string | null
   anime:         PackCardAnimePayload
 }
 
@@ -46,13 +47,28 @@ export interface PackPayload {
   pool_id:        string | null
   rotation_order: number | null
   total_cards:    number
+  /** Coins for opening one. */
+  cost:           number
+  /** The event most of its event cards share, null for a normal pack. */
+  event:          CardEvent | null
+  /** Player list only. */
+  owned_cards?:   number
   cards?:         PackCardPayload[]
 }
+
+/** What it takes to draw a pack. */
+export type PackArt = Pick<PackPayload, "id" | "code" | "name" | "image" | "cards_per_pull" | "total_cards">
 
 export interface PackFindAllQuery {
   page:      number
   page_size: number
   search?:   string
+  /** Packs with at least one card of the event. Player list only. */
+  event?:    CardEvent
+  /** true for packs with any event card, false for the rest. Player list only. */
+  is_event?: boolean
+  /** Only packs that can be opened now. Player list only. */
+  is_open?:  boolean
 }
 
 export interface PackAdminFindAllQuery extends PackFindAllQuery {
@@ -112,6 +128,7 @@ export interface PullHistoryPayload {
   is_featured: boolean
   is_new:      boolean
   pulled_at:   string
+  anime:       PackCardAnimePayload
 }
 
 export interface PaginationQuery {
@@ -162,14 +179,15 @@ export async function packFindOneById(id: string) {
   })
 }
 
-export type PullMode = "single" | "multi"
+/** How many packs one opening goes through. */
+export type PackCount = 1 | 10
 
-export async function packPull(id: string, mode: PullMode) {
+export async function packPull(id: string, packs: PackCount) {
   const token = await findCookie(Cookie.accessToken)
 
   return await api.post<HttpResponse<PullResultPayload>>({
     url:         `/v1/pack/${id}/pull`,
-    data:        { mode },
+    data:        { packs },
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
   })
