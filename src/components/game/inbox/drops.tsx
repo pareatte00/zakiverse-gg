@@ -28,13 +28,13 @@ export function DropTitle({ count, more = 0, isEvent = false, className }: { cou
   )
 }
 
-/** The art of a pack, out of focus, behind everything else. */
+/** The art of a pack, out of focus, behind everything else. It stays until the next one covers it, or the screen would go black in between. */
 export const Glow = ({ pack }: { pack: PackArt }) => (
   <motion.span
     animate={{ opacity: 0.6 }}
     className={"absolute inset-0 -z-10 scale-125 bg-cover bg-center blur-2xl"}
+    exit={{ opacity: 0, transition: { duration: 0.4, delay: 0.3 }}}
     initial={{ opacity: 0 }}
-    key={pack.id}
     style={{ backgroundImage: `url(${pack.image})` }}
     transition={{ duration: 0.5 }}
   />
@@ -62,7 +62,7 @@ export function DropBanner({ packs, onSee }: { packs: PackArt[], onSee: () => vo
   return (
     <div className={"relative isolate shrink-0 overflow-clip rounded-3xl border border-white/15 bg-stone-950"}>
       <button aria-label={`${packs.length} new packs`} className={"relative block h-64 w-full"} type={"button"} onClick={onSee}>
-        <Glow pack={shown[0]} />
+        <Glow key={shown[0].id} pack={shown[0]} />
         <DropTitle className={"absolute inset-x-0 top-4 h-7"} count={packs.length} more={packs.length - shown.length} />
 
         {shown.map((pack, i) => {

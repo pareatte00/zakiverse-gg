@@ -86,6 +86,7 @@ export function PackIntro({ packs: all, onClose, onSkip }: PackIntroProps) {
   const isDone = step >= total || (total === 1 && step === 0)
   const shown = packs[Math.max(0, Math.min(step, total - 1))]
   const { event } = shown
+  const behind = isDone ? packs[0] : shown
   const isEarly = part === 0 && step <= 0
 
   useQuiet(true)
@@ -133,7 +134,9 @@ export function PackIntro({ packs: all, onClose, onSkip }: PackIntroProps) {
           else if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) next()
         }}
       >
-        <Glow pack={isDone ? packs[0] : shown} />
+        <AnimatePresence>
+          <Glow key={behind.id} pack={behind} />
+        </AnimatePresence>
 
         <AnimatePresence>
           {event && (

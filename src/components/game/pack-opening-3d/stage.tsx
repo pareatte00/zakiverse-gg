@@ -155,6 +155,8 @@ export function Stage({ best, cards, covers, hand, isStill, onLand, onOut, onRea
     const now = isStill ? 0 : clock.elapsedTime
     const { isTorn, turnX, turnY, peel, dir, current, isDown, exits } = hand.current
     const distance = visibleHeight(size.width, size.height) / 2 / Math.tan(MathUtils.degToRad(FOV / 2))
+    // Past the edge of a wide screen too: half the screen, and a leaning card with its glow
+    const away = Math.max(2.6, visibleHeight(size.width, size.height) * size.width / size.height / 2 + 1.4)
 
     // It takes over from the flat pack, so it does not move before it is seen
     if (state.frame > 5) state.age += dt
@@ -236,15 +238,17 @@ export function Stage({ best, cards, covers, hand, isStill, onLand, onOut, onRea
       const { face, frame: border, glow: light } = looks[i]
       const isFront = behind === 0
 
-      card.visible = isTorn && behind > -4
+      card.visible = isTorn
 
       if (behind < 0) {
-        card.position.x = damp(card.position.x, 2.6 * exits[i], 8, dt)
+        card.position.x = damp(card.position.x, away * exits[i], 8, dt)
         // Up when the rest is skipped
         card.position.y = exits[i] ? damp(card.position.y, 0.35, 5, dt) : damp(card.position.y, 3.6, 9, dt)
         // In front of the card that already turns under it
         card.position.z = Math.max(damp(card.position.z, 0.6, 5, dt), Math.abs(Math.sin(pose.turn)) * 0.5 + pose.lift + 0.06)
         card.rotation.z = damp(card.rotation.z, -0.5 * exits[i], 5, dt)
+        // Off the screen, so there is nothing left to draw
+        if (Math.abs(card.position.x) > away * 0.95 || card.position.y > 3.3) card.visible = false
       }
       else {
         const inPack = ((cards.length - 1) / 2 - i) * TIGHT
@@ -302,7 +306,9 @@ export function Stage({ best, cards, covers, hand, isStill, onLand, onOut, onRea
       // What lies on the card, turned like it: a pixel of the page is as long as one at the card
       const cover = covers.current[i]
 
-      if (cover && rigRef.current) {
+      if (cover) cover.style.visibility = card.visible ? "" : "hidden"
+
+      if (cover && card.visible && rigRef.current) {
         const unit = size.height / visibleHeight(size.width, size.height)
         const { rotation } = rigRef.current
         const { position, rotation: own, scale } = card
