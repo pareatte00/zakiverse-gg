@@ -93,7 +93,7 @@ export function CollectionScreen({ picker, onCombine }: { picker?: CardPicker, o
   // ── Pack search ──
   const [ packSearch, setPackSearch ] = useState("")
   const [ debouncedPackSearch, setDebouncedPackSearch ] = useState("")
-  const [ packType, setPackType ] = useState<PackType | null>(null)
+  const [ packType, setPackType ] = useState<PackType | null>("normal")
   const [ packShow, setPackShow ] = useState<PackShow>("all")
   const [ packEvent, setPackEvent ] = useState<CardEvent | null>(null)
   // ── Pack detail (view cards inside a pack) ──
