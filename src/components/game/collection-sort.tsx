@@ -81,21 +81,31 @@ export function OptionGroup<T extends string>({ label, options, value, onChange 
   )
 }
 
+interface AnimeFilter {
+  /** Their titles. */
+  options:  string[]
+  value:    string | null
+  onChange: (anime: string | null) => void
+}
+
 interface CollectionSortMenuProps {
   /** The option groups above the events. */
-  children:       React.ReactNode
+  children?:      React.ReactNode
+  /** Leave out for things that have no anime. */
+  anime?:         AnimeFilter
   event?:         CardEvent | null
   /** Leave out for things that have no event. */
   onEventChange?: (event: CardEvent | null) => void
   /** Marks the button while a filter or sort is on. */
-  changed:        boolean
+  changed?:       boolean
 }
 
-export function CollectionSortMenu({ children, event = null, onEventChange, changed }: CollectionSortMenuProps) {
+export function CollectionSortMenu({ children, anime, event = null, onEventChange, changed }: CollectionSortMenuProps) {
   // Only events that have opened, so the list does not give away what is coming.
   const { data: packs } = useRemote("event-packs", () => packFindAll({ page: 1, page_size: 100, is_event: true }))
   const events = (Object.keys(EVENTS) as CardEvent[]).filter((key) => packs?.some((pack) => pack.event === key))
   const hasEvents = !!onEventChange && events.length > 0
+  const hasAnime = !!anime && anime.options.length > 0
 
   return (
     <DropdownMenu modal={false}>
@@ -104,7 +114,7 @@ export function CollectionSortMenu({ children, event = null, onEventChange, chan
         className={"glass-island relative flex h-12 w-12 shrink-0 items-center justify-center text-stone-200 outline-none transition-[scale] duration-200 active:scale-95 focus-visible:ring-2 focus-visible:ring-amber-400/60"}
       >
         <GameIcon name={"sort"} size={24} />
-        {(changed || event !== null) && <span className={"absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-amber-400"} />}
+        {(changed || event !== null || !!anime?.value) && <span className={"absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-amber-400"} />}
       </DropdownMenuTrigger>
 
       <DropdownMenuContent align={"end"} className={"glass-panel w-80 max-w-[calc(100vw-2rem)] p-1.5 [&>[role=separator]:last-child]:hidden"} sideOffset={8}>
@@ -129,6 +139,21 @@ export function CollectionSortMenu({ children, event = null, onEventChange, chan
             })}
           </div>
         )}
+
+        {hasEvents && hasAnime && <DropdownMenuSeparator className={"bg-white/10"} />}
+        {hasAnime && <DropdownMenuLabel className={LABEL}>Anime</DropdownMenuLabel>}
+
+        {hasAnime && anime.options.map((title) => (
+          // Tapping the chosen anime again clears it.
+          <DropdownMenuCheckboxItem
+            checked={anime.value === title}
+            className={cn(ITEM, "min-h-11 px-3 py-1.5 leading-tight data-[state=checked]:bg-amber-400/15 [&>span:first-child]:hidden")}
+            key={title}
+            onCheckedChange={(checked) => anime.onChange(checked ? title : null)}
+          >
+            {title}
+          </DropdownMenuCheckboxItem>
+        ))}
       </DropdownMenuContent>
     </DropdownMenu>
   )

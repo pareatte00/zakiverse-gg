@@ -83,6 +83,7 @@ export default function PackPage() {
             fields={[
               [ "Code", pack.code ],
               [ "Cards per pull", pack.cards_per_pull ],
+              [ "Title for every card", pack.event ? pack.name : pack.config.title || `${pack.name} Master` ],
               [
                 "Pool",
                 pack.pool_id

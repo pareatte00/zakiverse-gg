@@ -1,6 +1,7 @@
 "use client"
 
 import { ClaimButton } from "@/components/game/claim-button"
+import { CollectionSortMenu } from "@/components/game/collection-sort"
 import { GameLoader } from "@/components/game/game-loader"
 import { GlassSearch } from "@/components/game/glass-search"
 import { RewardAmount } from "@/components/game/profile/amounts"
@@ -13,6 +14,7 @@ import { challengeClaim, challengeFindAll, type ChallengePayload } from "@/lib/a
 import { profileFindChallenges, type ProfilePayload, type UpdateProfileRequest } from "@/lib/api/db/api.profile"
 import { Private } from "@/lib/const/const.url"
 import { isCombine, isFrame, putOn } from "@/lib/challenge"
+import { useSetAnime } from "@/lib/hook/use-set-anime"
 import { getRemote, setRemote, useRemote } from "@/lib/hook/use-remote"
 import { cn } from "@/lib/utils"
 import { AnimatePresence, motion } from "framer-motion"
@@ -45,6 +47,8 @@ export function ChallengesPage({ profile, isMine, goTo, onBack, onChange }: Chal
   const { data, failed, reload } = useRemote(isMine ? CHALLENGES : `challenges:${profile.id}`, () => isMine ? challengeFindAll() : profileFindChallenges(profile.id))
   const [ view, setView ] = useState<typeof VIEWS[number]>(goTo ? "All" : isMine ? "Closest" : "Done")
   const [ search, setSearch ] = useState("")
+  const [ anime, setAnime ] = useState<string | null>(null)
+  const animeOf = useSetAnime()
   const [ found, setFound ] = useState(goTo)
   /** A code, or all of them. */
   const [ claiming, setClaiming ] = useState<string | null>(null)
@@ -115,7 +119,9 @@ export function ChallengesPage({ profile, isMine, goTo, onBack, onChange }: Chal
       onWear={isMine ? () => onChange(putOn(item)) : undefined}
     />
   )
-  const shown = list.filter((item) => (view !== "Done" || item.is_earned) && (has(item.label) || has(item.how)))
+  const animes = [ ...new Set(list.flatMap((item) => animeOf.get(item.code) ?? [])) ].sort()
+  const ofAnime = anime ? list.filter((item) => animeOf.get(item.code) === anime) : list
+  const shown = ofAnime.filter((item) => (view !== "Done" || item.is_earned) && (has(item.label) || has(item.how)))
   const groups = [ ...new Set(shown.map((item) => item.group)) ]
   const isEmpty = isLoaded && (view === "Closest" ? closest : shown).length === 0
 
@@ -150,7 +156,7 @@ export function ChallengesPage({ profile, isMine, goTo, onBack, onChange }: Chal
           </div>
 
           {view !== "Closest" && (
-            <div className={"flex"}>
+            <div className={"flex items-center gap-2"}>
               <GlassSearch
                 placeholder={"Challenges"}
                 value={search}
@@ -158,6 +164,17 @@ export function ChallengesPage({ profile, isMine, goTo, onBack, onChange }: Chal
                   setSearch(text)
                   onSearch(text)
                   scrollTo(0, 0)
+                }}
+              />
+
+              <CollectionSortMenu
+                anime={{
+                  options:  animes,
+                  value:    anime,
+                  onChange: (title) => {
+                    setAnime(title)
+                    scrollTo(0, 0)
+                  },
                 }}
               />
             </div>
@@ -181,14 +198,14 @@ export function ChallengesPage({ profile, isMine, goTo, onBack, onChange }: Chal
 
         {error && <p className={"mb-4 text-center text-[0.9375rem]/5 text-red-300"} role={"alert"}>Could not claim. Please try again.</p>}
         {!isLoaded && (failed ? <p className={"py-16 text-center text-[0.9375rem]/5 text-stone-300"}>Could not load the challenges.</p> : <GameLoader className={"mx-auto my-16"} />)}
-        {isEmpty && <p className={"py-16 text-center text-[0.9375rem]/5 text-stone-300"}>{view === "Closest" ? "Open some packs to get closer to one." : search ? "Nothing found." : "Nothing done yet."}</p>}
+        {isEmpty && <p className={"py-16 text-center text-[0.9375rem]/5 text-stone-300"}>{view === "Closest" ? "Open some packs to get closer to one." : search || anime ? "Nothing found." : "Nothing done yet."}</p>}
 
         {view === "Closest"
           ? <ul className={"space-y-2"}>{closest.map(row)}</ul>
           : (
             <div className={"space-y-6"}>
               {groups.map((group) => {
-                const all = list.filter((item) => item.group === group)
+                const all = ofAnime.filter((item) => item.group === group)
 
                 return (
                   <section key={group}>
@@ -204,7 +221,7 @@ export function ChallengesPage({ profile, isMine, goTo, onBack, onChange }: Chal
             </div>
           )}
 
-        {isMine && view === "All" && !goTo && !search && shown.length > 0 && <motion.div className={"h-px"} onViewportEnter={() => unlock("bottom")} />}
+        {isMine && view === "All" && !goTo && !search && !anime && shown.length > 0 && <motion.div className={"h-px"} onViewportEnter={() => unlock("bottom")} />}
       </div>
     </PageShell>
   )

@@ -18,6 +18,7 @@ import type { ChallengePayload } from "@/lib/api/db/api.challenge"
 import type { ArtPayload, CollectionCardPayload, CollectionPayload, ProfilePayload, UpdateProfileRequest } from "@/lib/api/db/api.profile"
 import { isCombine, isFrame } from "@/lib/challenge"
 import { RARITIES } from "@/lib/const/const.rarity"
+import { useSetAnime } from "@/lib/hook/use-set-anime"
 import { type CosmeticKind, cosmeticOf, COSMETICS } from "@/lib/cosmetics"
 import { SHOWCASE_SIZE } from "@/lib/silly"
 import { cn } from "@/lib/utils"
@@ -89,12 +90,17 @@ export function EditPage({ profile, collection, challenges = NO_CHALLENGES, fail
   const [ search, setSearch ] = useState("")
   const [ sort, setSort ] = useState<"rarity" | "name">("rarity")
   const [ event, setEvent ] = useState<CardEvent | null>(null)
+  const [ anime, setAnime ] = useState<string | null>(null)
+  const animeOf = useSetAnime()
   const [ show, setShow ] = useState<"all" | "owned" | "missing">("all")
   const { cards: allCards = NO_CARDS, packs: allPacks = NO_PACKS } = collection ?? {}
   const isLoading = !failed && (!collection || challenges === NO_CHALLENGES)
   const cards = useMemo(() => allCards
-    .filter((card) => (event === null || card.event === event) && (has(card.name, search) || has(card.anime.title, search)))
-    .sort((a, b) => (sort === "rarity" ? RARITIES.indexOf(b.rarity) - RARITIES.indexOf(a.rarity) : 0) || a.name.localeCompare(b.name)), [ allCards, event, search, sort ])
+    .filter((card) => (event === null || card.event === event) && (!anime || card.anime.title === anime) && (has(card.name, search) || has(card.anime.title, search)))
+    .sort((a, b) => (sort === "rarity" ? RARITIES.indexOf(b.rarity) - RARITIES.indexOf(a.rarity) : 0) || a.name.localeCompare(b.name)), [ allCards, anime, event, search, sort ])
+  const animes = useMemo(() => [ ...new Set([ ...allCards.map((card) => card.anime.title), ...animeOf.values() ]) ].sort(), [ allCards, animeOf ])
+  /** What comes from a challenge only has an anime when its cards do. */
+  const isOfAnime = (code: string) => !anime || animeOf.get(code) === anime
   const owned = cards.filter((card) => card.level !== null)
   // Kept apart from the profile until Save.
   const [ spots, setSpots ] = useState<Spots>(() => Array.from({ length: SHOWCASE_SIZE }, (_, i) => profile.showcase_card_ids[i] ?? null))
@@ -112,24 +118,24 @@ export function EditPage({ profile, collection, challenges = NO_CHALLENGES, fail
   const worn = { cards: null, picture: profile.picture?.code, cover: profile.cover?.code, frame: profile.frame, title: profile.title?.code, bio: null }[tab] ?? null
   /** Our own art of one kind, as far as its challenge is in the game. What a set of cards gives stays a secret until it is solved. */
   const ownArt = (kind: CosmeticKind): Choice[] => COSMETICS
-    .filter((item) => item.kind === kind && challenges.some((challenge) => challenge.code === item.from && (challenge.is_earned || !isCombine(challenge))) && has(item.name, search))
+    .filter((item) => item.kind === kind && challenges.some((challenge) => challenge.code === item.from && (challenge.is_earned || !isCombine(challenge))) && isOfAnime(item.from) && has(item.name, search))
     .map((item) => ({ code: item.code, image: null, name: item.name, from: item.from, isOwned: earned.has(item.from) }))
 
   function choices(): Choice[] {
     if (tab === "title") {
-      return challenges.filter((item) => !isFrame(item) && has(item.label, search))
+      return challenges.filter((item) => !isFrame(item) && isOfAnime(item.code) && has(item.label, search))
         .map((item) => ({ code: item.code, image: item.icon, name: item.label, from: item.code, isOwned: item.is_earned }))
     }
 
     if (tab === "frame") {
-      const plain = challenges.filter((item) => isFrame(item) && has(frameName(item.code), search))
+      const plain = challenges.filter((item) => isFrame(item) && isOfAnime(item.code) && has(frameName(item.code), search))
         .map((item) => ({ code: item.code, image: null, name: frameName(item.code), from: item.code, isOwned: item.is_earned }))
 
       return [ ...plain, ...ownArt("frame") ]
     }
     if (tab !== "picture" && tab !== "cover") return []
 
-    const packs = tab === "cover" ? allPacks.filter((pack) => has(pack.name, search) && (event === null || pack.event === event)) : []
+    const packs = tab === "cover" ? allPacks.filter((pack) => has(pack.name, search) && (event === null || pack.event === event) && (!anime || allCards.some((card) => card.anime.title === anime && pack.card_ids.includes(card.id)))) : []
 
     return [
       ...event === null ? ownArt(tab) : [],
@@ -139,7 +145,7 @@ export function EditPage({ profile, collection, challenges = NO_CHALLENGES, fail
   }
 
   const all = choices()
-  const { room, more } = useSteps(tab === "cards" ? owned.length : all.length, [ tab, search, sort, event, show ].join())
+  const { room, more } = useSteps(tab === "cards" ? owned.length : all.length, [ tab, search, sort, event, anime, show ].join())
   // Where the one that is worn or was tapped comes from.
   const look = peek ?? worn
   const from = look && (cosmeticOf(look)?.from ?? (tab === "frame" || tab === "title" ? look : null))
@@ -224,7 +230,7 @@ export function EditPage({ profile, collection, challenges = NO_CHALLENGES, fail
     const shown = [ { label: "Owned", items: show === "missing" ? [] : mine }, { label: "Not owned", items: show === "owned" ? [] : missing } ].filter(({ items }) => items.length > 0)
     let left = room
 
-    if (shown.length === 0) return <Empty>Nothing found.</Empty>
+    if (shown.length === 0) return <Empty>{anime && !search ? "Nothing from this anime yet." : "Nothing found."}</Empty>
 
     return (
       <>
@@ -326,7 +332,7 @@ export function EditPage({ profile, collection, challenges = NO_CHALLENGES, fail
               }}
             />
 
-            <CollectionSortMenu changed={(isCardTab && sort !== "rarity") || (tab !== "cards" && show !== "all")} event={isCardTab ? event : null} onEventChange={isCardTab ? setEvent : undefined}>
+            <CollectionSortMenu anime={{ options: animes, value: anime, onChange: setAnime }} changed={(isCardTab && sort !== "rarity") || (tab !== "cards" && show !== "all")} event={isCardTab ? event : null} onEventChange={isCardTab ? setEvent : undefined}>
               {tab !== "cards" && <OptionGroup label={"Show"} options={[ ...SHOWS ]} value={show} onChange={setShow} />}
               {isCardTab && <OptionGroup label={"Sort by"} options={[ ...SORTS ]} value={sort} onChange={setSort} />}
             </CollectionSortMenu>
@@ -359,7 +365,7 @@ export function EditPage({ profile, collection, challenges = NO_CHALLENGES, fail
         )}
 
         {tab === "cards" && more}
-        {tab === "cards" && !isLoading && !failed && owned.length === 0 && <Empty>{search || event ? "No cards found." : "Open a pack to get your first cards."}</Empty>}
+        {tab === "cards" && !isLoading && !failed && owned.length === 0 && <Empty>{search || event || anime ? "No cards found." : "Open a pack to get your first cards."}</Empty>}
         {!isLoading && !failed && tab === "picture" && groups(PICTURES, pictureTile)}
         {!isLoading && !failed && tab === "cover" && groups(COVERS, coverTile)}
         {!isLoading && !failed && tab === "frame" && groups(FRAMES, frameTile)}

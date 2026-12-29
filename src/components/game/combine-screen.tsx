@@ -9,6 +9,7 @@ import { PageShell } from "@/components/game/profile/page-shell"
 import { useChallenges } from "@/components/provider/ChallengeProvider"
 import { useUser } from "@/components/provider/UserProvider"
 import type { CardPayload } from "@/lib/api/db/api.card"
+import { SETS } from "@/lib/hook/use-set-anime"
 import { challengeBuyHint, challengeFindSets, challengeTrySet, type SetPayload, type SetsPayload } from "@/lib/api/db/api.challenge"
 import type { ProfilePayload } from "@/lib/api/db/api.profile"
 import { cosmeticFrom } from "@/lib/cosmetics"
@@ -20,7 +21,6 @@ import { AnimatePresence } from "framer-motion"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 
-const SETS = "sets"
 const FAILED = "That did not work. Please try again."
 const PAGES = [ "sets", "combine" ]
 

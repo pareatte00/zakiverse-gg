@@ -10,6 +10,8 @@ import type { CardConfig } from "./api.card"
 export interface PackConfig {
   rarity_rates: Record<string, number>
   pity?:        Record<string, number>
+  /** For a player who owns every card. An event pack gives its own name instead. */
+  title?:       string
 }
 
 export interface PackCardAnimePayload {
