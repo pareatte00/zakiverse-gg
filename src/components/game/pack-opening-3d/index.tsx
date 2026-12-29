@@ -27,6 +27,31 @@ export function preparePack(pack: PackArt) {
   void loadOpening().catch(() => {})
 }
 
+const WATCH = "opening"
+
+/** Tells our log when the page was loaded again in the middle of an opening, and if the phone did that by itself. */
+export function watchOpening() {
+  const leave = () => sessionStorage.setItem(WATCH, "left")
+
+  sessionStorage.setItem(WATCH, "open")
+  window.addEventListener("pagehide", leave)
+
+  return () => {
+    window.removeEventListener("pagehide", leave)
+    sessionStorage.removeItem(WATCH)
+  }
+}
+
+/** For a page that has just loaded. */
+export function reportLostOpening() {
+  const last = sessionStorage.getItem(WATCH)
+
+  if (!last) return
+
+  sessionStorage.removeItem(WATCH)
+  void reportClientError("pack-opening-reload", last === "left" ? "The page was left or loaded again" : "The page died by itself").catch(() => {})
+}
+
 /** The 3D opening is big, so it is only loaded when a pack is. It gets a second try before the pack opens without it. */
 export function LazyPackOpening3D({ onFail, ...props }: Omit<PackOpening3DProps, "onFail"> & { onFail: () => void }) {
   const [ tried, setTried ] = useState(0)

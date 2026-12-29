@@ -100,7 +100,7 @@ export function PullSummary({ packs, hasBar, onClose }: PullSummaryProps) {
 
   return (
     <div
-      className={cn("flex h-full flex-col items-center", hasBar && "pb-16")}
+      className={"relative h-full"}
       onClick={() => {
         play("summary-dismiss")
         onClose()
@@ -108,8 +108,9 @@ export function PullSummary({ packs, hasBar, onClose }: PullSummaryProps) {
     >
       <style>{SUMMARY_KEYFRAMES}</style>
 
-      <div className={"min-h-0 w-full flex-1 overflow-y-auto px-4"}>
-        <div className={cn("mx-auto flex min-h-full max-w-md flex-col justify-center gap-10 pb-8", packs.length > 1 ? "pt-20" : "pt-12")}>
+      {/* Over the whole screen with the same room above and below, so the cards are in its middle. During a run they are between its title and buttons. Auto margins: Safari does not know the height here */}
+      <div className={"absolute inset-0 isolate flex flex-col overflow-y-auto px-4"}>
+        <div className={cn("m-auto flex w-full max-w-md shrink-0 flex-col gap-10", hasBar ? "pb-44 pt-20" : "py-28")}>
           {packs.map((pack, i) => (
             <section key={i}>
               {packs.length > 1 && <h3 className={"pb-5 text-center text-[1.0625rem]/5.5 font-semibold text-stone-50"}>Pack {i + 1}</h3>}
@@ -119,34 +120,36 @@ export function PullSummary({ packs, hasBar, onClose }: PullSummaryProps) {
         </div>
       </div>
 
-      {/* Stats */}
-      {(newCount > 0 || coins > 0) && (
+      <div className={cn("pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center bg-gradient-to-t from-black via-black/80 via-70% to-transparent pt-8", hasBar && "pb-16")}>
+        {/* Stats */}
+        {(newCount > 0 || coins > 0) && (
+          <motion.p
+            animate={{ opacity: 1 }}
+            className={"flex shrink-0 items-center gap-4 pt-3 text-[0.9375rem]/5 font-semibold"}
+            initial={{ opacity: 0 }}
+            transition={{ delay: 0.3 }}
+          >
+            {newCount > 0 && <span className={"text-emerald-400"}>{newCount} new {newCount === 1 ? "card" : "cards"}!</span>}
+
+            {coins > 0 && (
+              <span className={"flex items-center gap-1.5 text-amber-300"}>
+                <Image alt={"Coins"} height={20} src={"/coin.svg"} width={20} />
+                {`+${shortNumber(coins)}`}
+              </span>
+            )}
+          </motion.p>
+        )}
+
+        {/* Tap to dismiss hint */}
         <motion.p
           animate={{ opacity: 1 }}
-          className={"flex shrink-0 items-center gap-4 pt-3 text-[0.9375rem]/5 font-semibold"}
+          className={"shrink-0 pb-[max(2rem,var(--safe-bottom))] pt-4 text-[0.8125rem]/4.5 text-stone-400"}
           initial={{ opacity: 0 }}
-          transition={{ delay: 0.3 }}
+          transition={{ delay: 0.4 }}
         >
-          {newCount > 0 && <span className={"text-emerald-400"}>{newCount} new {newCount === 1 ? "card" : "cards"}!</span>}
-
-          {coins > 0 && (
-            <span className={"flex items-center gap-1.5 text-amber-300"}>
-              <Image alt={"Coins"} height={20} src={"/coin.svg"} width={20} />
-              {`+${shortNumber(coins)}`}
-            </span>
-          )}
+          Tap anywhere to continue
         </motion.p>
-      )}
-
-      {/* Tap to dismiss hint */}
-      <motion.p
-        animate={{ opacity: 1 }}
-        className={"shrink-0 pb-[max(2rem,var(--safe-bottom))] pt-4 text-[0.8125rem]/4.5 text-stone-400"}
-        initial={{ opacity: 0 }}
-        transition={{ delay: 0.4 }}
-      >
-        Tap anywhere to continue
-      </motion.p>
+      </div>
     </div>
   )
 }

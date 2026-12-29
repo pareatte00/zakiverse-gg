@@ -15,7 +15,7 @@ import { RARITIES } from "@/lib/const/const.rarity"
 import { useGameSound } from "@/lib/hook/use-game-sound"
 import { cn } from "@/lib/utils"
 import type { MotionValue } from "framer-motion"
-import { motion, useMotionValue, useSpring, useTransform } from "framer-motion"
+import { animate, motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "framer-motion"
 import Image from "next/image"
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react"
 
@@ -50,6 +50,13 @@ const SEAL_CQW = 18.5
 const SEAL_CENTER_PCT = (SEAL_CQW / 2) / PACK_CQW_TOTAL // ~4.8%
 const ZOOM_SCALE_MAX = 2.8
 const LOCK_THRESHOLD_VH = 0.08
+/** How long the pack stays where it was let go, so a fast slide shows what it chose too. */
+const HOLD_MS = 330
+/** From letting go until the pack opens. */
+const CHOSEN_MS = 520
+const DRAG_SPRING = { stiffness: 300, damping: 30, mass: 0.8 }
+/** Goes a little too far and comes back, like something that clicks into place. */
+const SNAP_SPRING = { stiffness: 900, damping: 26, mass: 0.8 }
 const HISTORY_LIMIT = 20
 
 export function calcPackWidth() {
@@ -203,7 +210,11 @@ export function PackInspectOverlay({ pack, skipEntry, nextCards, run, isHeld, on
   }, [])
   // ── Swipe spring physics ──
   const rawY = useMotionValue(0)
-  const springY = useSpring(rawY, { stiffness: 300, damping: 30, mass: 0.8 })
+  /** What the pack is held on now. */
+  const [ caught, setCaught ] = useState<PackCount | null>(null)
+  const springY = useSpring(rawY, caught ? SNAP_SPRING : DRAG_SPRING)
+  const bump = useMotionValue(1)
+  const isStill = useReducedMotion()
   const rawDelta = useMotionValue(0) // un-rubber-banded, used for lock zone + threshold
   const [ isDragging, setIsDragging ] = useState(false)
   const dragStartRef = useRef(0)
@@ -272,6 +283,7 @@ export function PackInspectOverlay({ pack, skipEntry, nextCards, run, isHeld, on
       zoomTargetRef.current = { scale: ZOOM_SCALE_MAX }
       zoomFrozenRef.current = false
       setIsDragging(false)
+      setCaught(null)
       setIsDismissing(false)
 
       if (nextCards) {
@@ -311,6 +323,11 @@ export function PackInspectOverlay({ pack, skipEntry, nextCards, run, isHeld, on
 
     return sign * abs * (1 - abs / (2 * max))
   }, [])
+  /** Tells hand, eye and ear that the pack clicked into place. Only Android can buzz. */
+  const click = useCallback((strength: number) => {
+    navigator.vibrate?.(strength * 100)
+    if (!isStill) animate(bump, [ 1, 1 + strength, 1 ], { duration: 0.28, times: [ 0, 0.35, 1 ], ease: "easeOut" })
+  }, [ bump, isStill ])
   // ── Pointer handlers (swipe) ──
   const handlePointerDown = useCallback((e: React.PointerEvent) => {
     if (state.phase !== "inspect") return
@@ -319,7 +336,7 @@ export function PackInspectOverlay({ pack, skipEntry, nextCards, run, isHeld, on
     dragStartRef.current = e.clientY
     ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
   }, [ state.phase ])
-  const snapDist = typeof window !== "undefined" ? window.innerHeight * 0.08 : 60
+  const snapDist = typeof window !== "undefined" ? window.innerHeight * 0.1 : 60
   const handlePointerMove = useCallback((e: React.PointerEvent) => {
     if (!isDragging || state.phase !== "inspect") return
 
@@ -327,36 +344,34 @@ export function PackInspectOverlay({ pack, skipEntry, nextCards, run, isHeld, on
 
     rawDelta.set(delta)
 
-    // Snap pack toward zone when past threshold
-    if (delta <= -threshold) {
-      rawY.set(-snapDist)
+    const zone = delta <= -threshold ? 1 : delta >= threshold ? 10 : null
+
+    rawY.set(zone ? Math.sign(delta) * snapDist : rubberBand(delta))
+    if (zone === caught) return
+
+    setCaught(zone)
+
+    if (zone) {
+      play("pull-select")
+      click(0.08)
     }
-    else if (delta >= threshold) {
-      rawY.set(snapDist)
-    }
-    else {
-      rawY.set(rubberBand(delta))
-    }
-  }, [ isDragging, state.phase, rawY, rawDelta, rubberBand, threshold, snapDist ])
+  }, [ isDragging, state.phase, caught, rawY, rawDelta, rubberBand, threshold, snapDist, play, click ])
   const handlePointerUp = useCallback(() => {
     if (!isDragging) return
 
     setIsDragging(false)
 
-    const delta = rawDelta.get()
+    if (caught) {
+      play("pack-select")
+      click(0.12)
+      dispatch({ type: "SELECT_PACKS", packs: caught })
 
-    if (delta <= -threshold) {
-      play("pull-select")
-      dispatch({ type: "SELECT_PACKS", packs: 1 })
-    }
-    else if (delta >= threshold) {
-      play("pull-select")
-      dispatch({ type: "SELECT_PACKS", packs: 10 })
+      return
     }
 
     rawDelta.set(0)
     rawY.set(0)
-  }, [ isDragging, rawDelta, threshold, rawY, play ])
+  }, [ isDragging, caught, rawDelta, rawY, play, click ])
 
   // ── Fire API on selection ──
   useEffect(() => {
@@ -366,7 +381,11 @@ export function PackInspectOverlay({ pack, skipEntry, nextCards, run, isHeld, on
 
     void (async () => {
       try {
-        const { pulled, coin } = await pullAndEnrich(pack.id, state.selectedPacks!)
+        const [ { pulled, coin } ] = await Promise.all([
+          pullAndEnrich(pack.id, state.selectedPacks!),
+          // The 3D opening goes over the pack, but not before the choice was seen.
+          new Promise((resolve) => setTimeout(resolve, CHOSEN_MS)),
+        ])
 
         setCoin(coin)
 
@@ -384,10 +403,17 @@ export function PackInspectOverlay({ pack, skipEntry, nextCards, run, isHeld, on
   useEffect(() => {
     if (state.phase !== "selected") return
 
-    const timer = setTimeout(() => dispatch({ type: "SPRING_DONE" }), 400)
+    const back = setTimeout(() => {
+      setCaught(null)
+      rawY.set(0)
+    }, HOLD_MS)
+    const timer = setTimeout(() => dispatch({ type: "SPRING_DONE" }), CHOSEN_MS)
 
-    return () => clearTimeout(timer)
-  }, [ state.phase ])
+    return () => {
+      clearTimeout(back)
+      clearTimeout(timer)
+    }
+  }, [ state.phase, rawY ])
 
   // ── Phase-based sound effects ──
   useEffect(() => {
@@ -459,12 +485,9 @@ export function PackInspectOverlay({ pack, skipEntry, nextCards, run, isHeld, on
       />
 
       {/* Lock zones */}
-      {(state.phase === "inspect" || isDismissing) && (
-        <>
-          <LockZone coin={coin} cost={pack.cost} dismissing={isDismissing} dragY={rawDelta} packs={1} position={"top"} skipFadeIn={skipFadeInRef.current} threshold={threshold} />
-          <LockZone coin={coin} cost={pack.cost * 10} dismissing={isDismissing} dragY={rawDelta} packs={10} position={"bottom"} skipFadeIn={skipFadeInRef.current} threshold={threshold} />
-        </>
-      )}
+      {([ 1, 10 ] as const).map((packs) => (state.phase === "inspect" || isDismissing || (state.phase === "selected" && state.selectedPacks === packs)) && (
+        <LockZone coin={coin} cost={pack.cost * packs} dismissing={isDismissing} dragY={rawDelta} isChosen={state.phase === "selected"} key={packs} packs={packs} position={packs === 1 ? "top" : "bottom"} skipFadeIn={skipFadeInRef.current} threshold={threshold} />
+      ))}
 
       {/* Main content */}
       <div className={"pointer-events-none fixed inset-0 z-[80] overflow-hidden"}>
@@ -529,13 +552,15 @@ export function PackInspectOverlay({ pack, skipEntry, nextCards, run, isHeld, on
           onPointerMove={state.phase === "inspect" ? handlePointerMove : undefined}
           onPointerUp={state.phase === "inspect" ? handlePointerUp : undefined}
         >
-          <PackCard
-            highestRarity={state.highestRarity}
-            isTearing={state.phase === "tearing"}
-            pack={pack}
-            tiltEnabled={!isDragging && state.phase === "inspect"}
-            onTearComplete={() => dispatch({ type: "TEAR_COMPLETE" })}
-          />
+          <motion.div style={{ scale: bump }}>
+            <PackCard
+              highestRarity={state.highestRarity}
+              isTearing={state.phase === "tearing"}
+              pack={pack}
+              tiltEnabled={!isDragging && state.phase === "inspect"}
+              onTearComplete={() => dispatch({ type: "TEAR_COMPLETE" })}
+            />
+          </motion.div>
         </motion.div>
 
         {(state.phase === "waiting" || isWaiting) && (
@@ -633,11 +658,13 @@ interface LockZoneProps {
   cost:        number
   /** What the player has, null until it is loaded. */
   coin:        number | null
+  /** The player let go on it. */
+  isChosen:    boolean
   dismissing?: boolean
   skipFadeIn?: boolean
 }
 
-function LockZone({ position, dragY, threshold, packs, cost, coin, dismissing, skipFadeIn }: LockZoneProps) {
+function LockZone({ position, dragY, threshold, packs, cost, coin, isChosen, dismissing, skipFadeIn }: LockZoneProps) {
   const isTop = position === "top"
   const opacity = useTransform(
     dragY,
@@ -655,7 +682,8 @@ function LockZone({ position, dragY, threshold, packs, cost, coin, dismissing, s
   }, [ isActive ])
 
   const baseColor = active ? "245,158,11" : "255,255,255"
-  const strongA = active ? 0.3 : 0.12
+  const strongA = isChosen ? 0.65 : active ? 0.4 : 0.12
+  const chosenFade = `pi-fade-out ${CHOSEN_MS - HOLD_MS}ms ease ${HOLD_MS}ms forwards`
   // Always on the side of the pack, so the top and the bottom mirror each other.
   const price = <PackPrice className={"my-1"} coins={cost} short={coin !== null && coin < cost} />
 
@@ -673,8 +701,7 @@ function LockZone({ position, dragY, threshold, packs, cost, coin, dismissing, s
           background: isTop
             ? `linear-gradient(to bottom, rgba(${baseColor},${strongA}) 0%, rgba(${baseColor},${strongA}) 30%, transparent 100%)`
             : `linear-gradient(to top, rgba(${baseColor},${strongA}) 0%, rgba(${baseColor},${strongA}) 30%, transparent 100%)`,
-          transition: "background 0.2s ease",
-          ...(dismissing ? { animation: `pi-fade-out ${DISMISS_MS}ms ease forwards` } : {}),
+          ...(dismissing ? { animation: `pi-fade-out ${DISMISS_MS}ms ease forwards` } : isChosen ? { animation: chosenFade } : {}),
         }}
       />
 
@@ -686,12 +713,14 @@ function LockZone({ position, dragY, threshold, packs, cost, coin, dismissing, s
         )}
         style={{
           height:    "16vh",
-          opacity:   skipFadeIn ? 1 : 0,
+          opacity:   skipFadeIn || isChosen ? 1 : 0,
           animation: dismissing
             ? `pi-fade-out ${DISMISS_MS}ms ease forwards`
-            : skipFadeIn
-              ? "none"
-              : "pi-fade-in 0.3s ease 0.25s forwards",
+            : isChosen
+              ? chosenFade
+              : skipFadeIn
+                ? "none"
+                : "pi-fade-in 0.3s ease 0.25s forwards",
         }}
       >
         {isTop && (
@@ -703,14 +732,23 @@ function LockZone({ position, dragY, threshold, packs, cost, coin, dismissing, s
         {!isTop && price}
 
         <motion.span
-          animate={{ scale: active ? [ 1, 1.1, 1 ] : 1 }}
+          animate={{ scale: isChosen ? 1.35 : active ? 1.2 : 1 }}
           className={cn(
-            "text-4xl font-black tabular-nums text-white",
+            "relative text-4xl font-black tabular-nums text-white",
             active && "text-amber-200",
           )}
-          transition={{ duration: 0.3 }}
+          transition={{ type: "spring", stiffness: 700, damping: 14, mass: 0.6 }}
         >
           {packs}
+
+          {isChosen && (
+            <motion.span
+              animate={{ scale: 2.4, opacity: 0 }}
+              className={"absolute left-1/2 top-1/2 -ml-7 -mt-7 h-14 w-14 rounded-full border-3 border-amber-200"}
+              initial={{ scale: 0.6, opacity: 1 }}
+              transition={{ duration: 0.4, ease: "easeOut" }}
+            />
+          )}
         </motion.span>
 
         {isTop && price}

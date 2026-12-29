@@ -112,7 +112,7 @@ export function PackOpening3D({ pack, cards, nextCards, run, startWidth, onShown
     preload("tear-drag")
     loadTextures(pack, cards)
       .then((loaded) => {
-        if (isGone) return dispose(loaded)
+        if (isGone) return dispose(loaded, cards)
 
         mine = loaded
         setTextures(loaded)
@@ -125,7 +125,7 @@ export function PackOpening3D({ pack, cards, nextCards, run, startWidth, onShown
 
     return () => {
       isGone = true
-      if (mine) dispose(mine)
+      if (mine) dispose(mine, cards)
     }
   }, [ pack, cards, preload ])
   useEffect(() => {

@@ -66,6 +66,21 @@ export async function loadTextures(pack: PackArt, cards: EnrichedPulledCard[]): 
   return { foil: moves, front: toTexture(front), back: toTexture(packBack), cards: fronts.map((face) => ({ face: toTexture(face), back })) }
 }
 
-export function dispose({ foil, front, back, cards }: Textures) {
-  for (const texture of [ foil, front, back, ...cards.flatMap((card) => [ card.face, card.back ]) ]) texture.dispose()
+/**
+ * Lets go of the pictures of the cards too, 3 MB each. They would pile up through a run of packs, and an iPhone
+ * loads the page again when it holds too many. What every pack needs stays.
+ */
+export function dispose({ foil, front, back, cards: textures }: Textures, cards: EnrichedPulledCard[]) {
+  for (const texture of [ foil, front, back, ...textures.map((card) => card.face) ]) texture.dispose()
+
+  textures[0]?.back.dispose()
+  faces.delete(cards)
+
+  for (const { face } of textures) {
+    const picture = face.image as Picture
+
+    // Safari only gives the memory back once a canvas is empty
+    picture.width = 0
+    picture.height = 0
+  }
 }

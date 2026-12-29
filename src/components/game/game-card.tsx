@@ -394,6 +394,7 @@ export function GameCard({ name, anime, aside, image, level, isLevelFresh, isLev
             onClick={!noModal && !expanded ? handleExpand : undefined}
             onMouseLeave={!isStatic ? resetTilt : undefined}
             onMouseMove={!isStatic ? handleMouseMove : undefined}
+            onTouchCancel={!isStatic ? handleTouchEnd : undefined}
             onTouchEnd={!isStatic ? handleTouchEnd : undefined}
             onTouchStart={!isStatic ? handleTouchStart : undefined}
           >

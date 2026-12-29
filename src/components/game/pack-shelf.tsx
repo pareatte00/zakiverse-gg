@@ -4,7 +4,7 @@ import { GameLoader } from "@/components/game/game-loader"
 import { GameIcon } from "@/components/game/game-icon"
 import { PackInfoPanel } from "@/components/game/pack-info-panel"
 import { calcPackWidth, PackInspectOverlay } from "@/components/game/pack-inspect-overlay"
-import { hasWebGL, LazyPackOpening3D, preparePack } from "@/components/game/pack-opening-3d"
+import { hasWebGL, LazyPackOpening3D, preparePack, reportLostOpening, watchOpening } from "@/components/game/pack-opening-3d"
 import { PackOpeningOverlay } from "@/components/game/pack-opening/pack-opening-overlay"
 import type { EnrichedPulledCard } from "@/components/game/pack-opening/use-pack-opening"
 import { usePackOpening } from "@/components/game/pack-opening/use-pack-opening"
@@ -291,6 +291,10 @@ export function PackShelf() {
     }
   }
   const runBar = isRun ? { at: run.at, total: run.packs.length, onSkipAll: handleSkipAll } : undefined
+  const isOpening = opening !== null || state.phase !== "idle"
+
+  useEffect(reportLostOpening, [])
+  useEffect(() => isOpening ? watchOpening() : undefined, [ isOpening ])
 
   useQuiet(inspectPack !== null || opening !== null || state.phase !== "idle")
   useSwipeCode(() => unlock("code"))
