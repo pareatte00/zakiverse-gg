@@ -274,6 +274,8 @@ export function EchoPickOverlay({ echo, tickets, nextTicketAt, onPicked, onClose
           {faces.map((card, i) => {
             const isChosen = i === chosen
             const faceUp = phase === "look" || (phase === "result" && (isChosen || othersUp))
+            // Gone from the whirl until its turn: a phone can show the far side of a card for a moment, however it is turned.
+            const isSecret = whirling || (!faceUp && phase !== "shuffle")
             const { x, y } = isChosen && isZoomed ? { x: 0, y: 0 } : place(places[i], faces.length)
 
             return (
@@ -296,11 +298,11 @@ export function EchoPickOverlay({ echo, tickets, nextTicketAt, onPicked, onClose
                   >
                     <div className={"pointer-events-none absolute inset-0 [backface-visibility:hidden]"}>
                       {/* The whirl shows both sides, and neither the face nor its glow may give a card away. */}
-                      <div className={cn(whirling && "invisible")}>
+                      <div className={cn(isSecret && "invisible")}>
                         <EchoCard card={card} still={!isChosen} />
                       </div>
 
-                      {whirling && <CardBack />}
+                      {isSecret && <CardBack />}
                     </div>
 
                     <button
