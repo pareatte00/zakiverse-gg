@@ -136,6 +136,22 @@ function At({ animation, children, left, rotate, size, top }: { animation?: stri
 const ICON = 25
 /** From the icon to the right and top of the art. */
 const ICON_GAP = 4
+/** Kept, so the browser does not drop them again. */
+const loaded: HTMLImageElement[] = []
+
+/** Loads the decorations before the first card needs them, or they come in after its picture. */
+export function preloadEventArt() {
+  if (loaded.length > 0) return
+
+  for (const event of (Object.keys(EVENTS) as CardEvent[]).filter((key) => EVENTS[key].hasEdge)) {
+    for (const src of [ `/event/edge/${event}.svg`, `/event/${event}.svg` ]) {
+      const image = new Image()
+
+      image.src = src
+      loaded.push(image)
+    }
+  }
+}
 
 /** The line, the decoration along the top and right, and the 3D icon in their corner. Must sit inside the card's body. */
 export function EventFrame({ event }: { event: CardEvent }) {
@@ -147,10 +163,10 @@ export function EventFrame({ event }: { event: CardEvent }) {
     <div aria-hidden className={"ev-layer pointer-events-none absolute inset-0 overflow-hidden"}>
       <style>{EVENT_KEYFRAMES}</style>
       <div className={"absolute inset-[2cqw] rounded-[3.5cqw] border-[0.6cqw] supports-[corner-shape:squircle]:rounded-[6.4cqw]"} style={{ borderColor: color, boxShadow: `0 0 2cqw ${color}, inset 0 0 1.500cqw ${color}` }} />
-      {hasEdge && <img alt={""} className={"absolute inset-0 w-full max-w-none"} draggable={false} src={`/event/edge/${event}.svg`} />}
+      {hasEdge && <img alt={""} className={"absolute inset-0 w-full max-w-none"} decoding={"sync"} draggable={false} src={`/event/edge/${event}.svg`} />}
 
       <At animation={"ev-float 4s ease-in-out infinite"} left={left} size={ICON} top={ICON_GAP - ICON * emptyTop}>
-        <img alt={""} className={"block w-full max-w-none"} draggable={false} src={`/event/${event}.svg`} style={{ filter: "drop-shadow(0 0.8cqw 1.2cqw rgba(0,0,0,0.55))" }} />
+        <img alt={""} className={"block w-full max-w-none"} decoding={"sync"} draggable={false} src={`/event/${event}.svg`} style={{ filter: "drop-shadow(0 0.8cqw 1.2cqw rgba(0,0,0,0.55))" }} />
       </At>
 
       <At animation={"ev-float 5s ease-in-out -2s infinite"} left={left - 6} size={7} top={5}>

@@ -1,5 +1,6 @@
 "use client"
 
+import { preloadEventArt } from "@/components/game/event-effect"
 import { GameBackdrop } from "@/components/game/game-backdrop"
 import { GameHeader } from "@/components/game/game-header"
 import { GameNavbar } from "@/components/game/game-navbar"
@@ -10,9 +11,11 @@ import { EchoProvider } from "@/components/provider/EchoProvider"
 import { InboxProvider } from "@/components/provider/InboxProvider"
 import { UserProvider } from "@/components/provider/UserProvider"
 import { MotionConfig } from "framer-motion"
-import { Suspense } from "react"
+import { Suspense, useEffect } from "react"
 
 export default function GameLayout({ children }: { children: React.ReactNode }) {
+  useEffect(preloadEventArt, [])
+
   return (
     <div className={"game-shell flex min-h-dvh justify-center bg-stone-950"}>
       {/* Phone-sized container */}
