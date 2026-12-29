@@ -179,13 +179,6 @@ function SlidingText({ children, className, containerClassName, hovered, style }
   )
 }
 
-const TAG_COLORS: Record<Rarity, { bg: string, text: string, border: string }> = {
-  common:    { bg: "bg-stone-800/70", text: "text-stone-400", border: "border-stone-600/50" },
-  rare:      { bg: "bg-blue-950/70", text: "text-blue-300", border: "border-blue-500/40" },
-  epic:      { bg: "bg-purple-950/70", text: "text-purple-300", border: "border-purple-500/40" },
-  legendary: { bg: "bg-amber-950/70", text: "text-amber-300", border: "border-amber-500/40" },
-  prismatic: { bg: "bg-cyan-950/70", text: "text-cyan-300", border: "border-cyan-400/40" },
-}
 const STARE_MS = 60_000
 
 interface GameCardProps {
@@ -213,14 +206,16 @@ interface GameCardProps {
   noParticles?:     boolean
   rarity?:          Rarity
   static?:          boolean
+  /** Only shown on event cards; the others have nothing special to tell. */
   tag?:             string
   tiltDelay?:       number
 }
 
-export function GameCard({ name, anime, aside, image, level, isLevelFresh, isLevelBig, backgroundImage, event: eventName, footer, rarity = "common", className, actions, noModal = false, noParticles = false, missing = false, static: alwaysStatic = false, tag, tiltDelay = 100 }: GameCardProps) {
+export function GameCard({ name, anime, aside, image, level, isLevelFresh, isLevelBig, backgroundImage, event: eventName, footer, rarity = "common", className, actions, noModal = false, noParticles = false, missing = false, static: alwaysStatic = false, tag: tagName, tiltDelay = 100 }: GameCardProps) {
   const config = RARITY_CONFIG[rarity]
   // The API may know an event this build does not.
   const event = eventName && eventName in EVENTS ? eventName : undefined
+  const tag = event && tagName
   const cardRef = useRef<HTMLDivElement>(null)
   const inView = useInView(cardRef)
   const bgRef = useRef<HTMLImageElement>(null)
@@ -539,12 +534,9 @@ export function GameCard({ name, anime, aside, image, level, isLevelFresh, isLev
                   />
 
                   {/* Tag badge, just above the name. Drawn at 4x and scaled down: browsers place text this small on whole pixels, which left it off-centre */}
-                  {tag && (
+                  {event && tag && (
                     <Badge
-                      className={cn(
-                        "absolute left-[5cqw] w-max origin-bottom-left scale-25 whitespace-nowrap border-4 px-[12cqw] pb-[calc(4cqw+1.5px)] pt-[calc(4cqw-1.5px)] leading-none backdrop-blur-2xl",
-                        event ? [ "capitalize", EVENTS[event].badge ] : [ TAG_COLORS[rarity].bg, TAG_COLORS[rarity].text, TAG_COLORS[rarity].border ],
-                      )}
+                      className={cn("absolute left-[5cqw] w-max origin-bottom-left scale-25 whitespace-nowrap border-4 px-[12cqw] pb-[calc(4cqw+1.5px)] pt-[calc(4cqw-1.5px)] capitalize leading-none backdrop-blur-2xl", EVENTS[event].badge)}
                       style={{ fontSize: "18cqw", bottom: anime ? "27.5cqw" : "19.5cqw" }}
                     >
                       {tag}

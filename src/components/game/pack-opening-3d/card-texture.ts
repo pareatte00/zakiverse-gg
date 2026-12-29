@@ -17,13 +17,8 @@ const NAME: Record<Rarity, string[]> = {
   legendary: [ "#fbbf24" ],
   prismatic: [ "#c4b5fd", "#f9a8d4", "#a5f3fc", "#ddd6fe" ],
 }
-/** Back, letters and border of the tag, as in game-card.tsx and event-effect.tsx. */
-const TAGS: Record<Rarity | CardEvent, [ string, string, string ]> = {
-  common:           [ "#292524", "#a8a29e", "#57534e" ],
-  rare:             [ "#172554", "#93c5fd", "#3b82f6" ],
-  epic:             [ "#3b0764", "#d8b4fe", "#a855f7" ],
-  legendary:        [ "#451a03", "#fcd34d", "#f59e0b" ],
-  prismatic:        [ "#083344", "#67e8f9", "#22d3ee" ],
+/** Back, letters and border of an event card's tag, as in event-effect.tsx. The other cards show none. */
+const TAGS: Record<CardEvent, [ string, string, string ]> = {
   new_year:         [ "#1e1b4b", "#fde68a", "#fcd34d" ],
   chinese_new_year: [ "#450a0a", "#fde68a", "#f87171" ],
   valentine:        [ "#500724", "#fbcfe8", "#f9a8d4" ],
@@ -43,7 +38,8 @@ function write(ctx: CanvasRenderingContext2D, text: string, font: (size: number)
 }
 
 /** The front of a card without its border: picture, tag, name, anime and rarity. */
-export async function drawCard({ name, anime_title: anime, image, background_image: background, rarity, tag_name: tag, event }: EnrichedPulledCard) {
+export async function drawCard({ name, anime_title: anime, image, background_image: background, rarity, tag_name, event }: EnrichedPulledCard) {
+  const tag = event && event in TAGS ? tag_name : undefined
   const family = getComputedStyle(document.body).fontFamily
   const [ art, behind, icon ] = await Promise.all([
     image ? loadImage(image) : null,
@@ -83,9 +79,9 @@ export async function drawCard({ name, anime_title: anime, image, background_ima
 
   ctx.drawImage(icon, WIDTH - 20.5 * CQW, HEIGHT - 23.5 * CQW, 16 * CQW, 16 * CQW)
 
-  if (tag) {
-    const [ back, letters, border ] = TAGS[event ?? rarity] ?? TAGS[rarity]
-    const text = event ? tag.replace(/(^|\s)\S/g, (letter) => letter.toUpperCase()) : tag
+  if (event && tag) {
+    const [ back, letters, border ] = TAGS[event]
+    const text = tag.replace(/(^|\s)\S/g, (letter) => letter.toUpperCase())
 
     ctx.font = `600 ${4.5 * CQW}px ${family}`
 

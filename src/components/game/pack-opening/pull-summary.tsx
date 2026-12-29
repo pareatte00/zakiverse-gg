@@ -50,7 +50,7 @@ function PulledCard({ card, hasLanded }: { card: EnrichedPulledCard, hasLanded: 
         image={card.image}
         name={card.name}
         rarity={card.rarity}
-        tag={card.event ? card.tag_name : undefined}
+        tag={card.tag_name}
         {...pulledLevel(card, hasLanded)}
       />
 
