@@ -136,6 +136,16 @@ function At({ animation, children, left, rotate, size, top }: { animation?: stri
 const ICON = 25
 /** From the icon to the right and top of the art. */
 const ICON_GAP = 4
+/** Where the picture of the icon goes on the art, which is 95 wide: the card without its edge. */
+const iconSpot = ([ emptyRight, emptyTop ]: [ number, number ]) => ({ left: 95 - ICON_GAP - ICON * (1 - emptyRight), top: ICON_GAP - ICON * emptyTop })
+
+/** What the 3D cards draw into their picture, in cqw of the art. */
+export function eventArt(event: CardEvent) {
+  const { color, empty, hasEdge } = EVENTS[event]
+
+  return { color, edge: hasEdge ? `/event/edge/${event}.svg` : null, icon: { src: `/event/${event}.svg`, size: ICON, ...iconSpot(empty) }}
+}
+
 /** Kept, so the browser does not drop them again. */
 const loaded: HTMLImageElement[] = []
 
@@ -155,9 +165,8 @@ export function preloadEventArt() {
 
 /** The line, the decoration along the top and right, and the 3D icon in their corner. Must sit inside the card's body. */
 export function EventFrame({ event }: { event: CardEvent }) {
-  const { bit: Bit, color, empty: [ emptyRight, emptyTop ], hasEdge } = EVENTS[event]
-  // The art is 95 wide: the card without its edge.
-  const left = 95 - ICON_GAP - ICON * (1 - emptyRight)
+  const { color, empty, hasEdge } = EVENTS[event]
+  const { left, top } = iconSpot(empty)
 
   return (
     <div aria-hidden className={"ev-layer pointer-events-none absolute inset-0 overflow-hidden"}>
@@ -165,14 +174,23 @@ export function EventFrame({ event }: { event: CardEvent }) {
       <div className={"absolute inset-[2cqw] rounded-[3.5cqw] border-[0.6cqw] supports-[corner-shape:squircle]:rounded-[6.4cqw]"} style={{ borderColor: color, boxShadow: `0 0 2cqw ${color}, inset 0 0 1.500cqw ${color}` }} />
       {hasEdge && <img alt={""} className={"absolute inset-0 w-full max-w-none"} decoding={"sync"} draggable={false} src={`/event/edge/${event}.svg`} />}
 
-      <At animation={"ev-float 4s ease-in-out infinite"} left={left} size={ICON} top={ICON_GAP - ICON * emptyTop}>
+      <At animation={"ev-float 4s ease-in-out infinite"} left={left} size={ICON} top={top}>
         <img alt={""} className={"block w-full max-w-none"} decoding={"sync"} draggable={false} src={`/event/${event}.svg`} style={{ filter: "drop-shadow(0 0.8cqw 1.2cqw rgba(0,0,0,0.55))" }} />
       </At>
 
-      <At animation={"ev-float 5s ease-in-out -2s infinite"} left={left - 6} size={7} top={5}>
-        <Bit index={0} />
-      </At>
+      <EventBit event={event} />
     </div>
+  )
+}
+
+/** The small piece that floats beside the icon. */
+export function EventBit({ event }: { event: CardEvent }) {
+  const { bit: Bit, empty } = EVENTS[event]
+
+  return (
+    <At animation={"ev-float 5s ease-in-out -2s infinite"} left={iconSpot(empty).left - 6} size={7} top={5}>
+      <Bit index={0} />
+    </At>
   )
 }
 
