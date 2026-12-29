@@ -10,12 +10,18 @@ export interface Cosmetic {
   background: string
   /** One icon for a frame or a picture, any number floating over a cover. */
   icons:      string[]
+  /** The file in public/cosmetics, for one that is drawn. It takes the place of the background and icons. */
+  art?:       string
+  /** For the light when it is won. */
+  colors?:    string[]
 }
 
 const nav = (name: string) => `/nav/${name}.svg`
 const frame = (from: string, name: string, background: string, icon: string): Cosmetic => ({ kind: "frame", code: `own-frame-${from}`, name, from, background, icons: [ icon ] })
 const cover = (from: string, name: string, background: string, ...icons: string[]): Cosmetic => ({ kind: "cover", code: `own-cover-${from}`, name, from, background, icons })
 const picture = (from: string, name: string, light: string, dark: string, icon: string): Cosmetic => ({ kind: "picture", code: `own-picture-${from}`, name, from, background: `radial-gradient(circle at 50% 30%, ${light}, ${dark})`, icons: [ icon ] })
+/** For a set of cards. What it looks like stays a surprise until it is solved. */
+const drawn = (kind: CosmeticKind, from: string, name: string, art: string, ...colors: string[]): Cosmetic => ({ kind, code: `own-${kind}-${from}`, name, from, background: "", icons: [], art: `${kind}-${art}`, colors })
 
 export const COSMETICS: Cosmetic[] = [
   frame("packs_100", "Foil", "conic-gradient(#f8fafc, #94a3b8, #f8fafc, #64748b, #f8fafc, #94a3b8, #f8fafc)", nav("packs")),
@@ -87,6 +93,91 @@ export const COSMETICS: Cosmetic[] = [
   picture("silent", "Shhh", "#cbd5e1", "#1e293b", nav("mute")),
   picture("broke", "Last Coin", "#d6d3d1", "#292524", "/coin.svg"),
   picture("beginner", "Gift", "#bbf7d0", "#166534", nav("gift")),
+
+  drawn("frame", "combine_good_boy", "Pull Cord", "good-boy", "#f97316", "#fdba74", "#e7e5e4"),
+  drawn("frame", "combine_field_of_blue_flowers", "Blue Moon Weed", "blue-flowers", "#2563eb", "#bfdbfe", "#ffffff"),
+  drawn("cover", "combine_cabin_on_floor_22", "Lake House", "lake-house", "#c2608c", "#ffd9a3", "#fb9a6b"),
+  drawn("cover", "combine_red_clouds", "Akatsuki", "red-clouds", "#dc2626", "#fca5a5", "#ffffff"),
+  drawn("picture", "combine_eris_smile", "Candy Apple", "candy-apple", "#dc2626", "#fecaca", "#ffffff"),
+  drawn("picture", "combine_cat_cafe", "Latte Cat", "cat-cafe", "#e8a58c", "#fde3cf", "#c98d57"),
+  drawn("frame", "combine_big_ben_confession", "London Lights", "london-lights", "#1e3a8a", "#fde68a", "#dc2626"),
+  drawn("frame", "combine_east_meets_west", "Two Caps", "two-caps", "#2563eb", "#f8fafc", "#16a34a"),
+  drawn("cover", "combine_detective_boys", "After School Case", "after-school-case", "#38bdf8", "#fde68a", "#fb923c"),
+  drawn("cover", "combine_named_after_drinks", "Black Organization", "black-organization", "#0c0a09", "#3f3f46", "#7f1d1d"),
+  drawn("frame", "combine_scarlet_showdown", "Red and Zero", "red-and-zero", "#b91c1c", "#18181b", "#fbbf24"),
+  drawn("cover", "combine_police_academy_five", "Cherry Blossom Badge", "cherry-blossom-badge", "#1e3a8a", "#fbcfe8", "#f9a8d4"),
+  drawn("picture", "combine_moonlight_magician", "Calling Card", "calling-card", "#f8fafc", "#1d4ed8"),
+  drawn("cover", "combine_gamers", "Game Night", "game-night", "#7dd3fc", "#a78bfa", "#fde047"),
+  drawn("cover", "combine_third_generation", "Fantasy", "fantasy", "#93c5fd", "#6ee7b7", "#fb7185"),
+  drawn("frame", "combine_secret_society", "holoX", "holox", "#7e22ce", "#18181b", "#e879f9"),
+  drawn("cover", "combine_myth", "Five Legends", "five-legends", "#18181b", "#ea580c", "#2563eb"),
+  drawn("frame", "combine_best_friends_forever", "Cat and Dog", "cat-and-dog", "#a78bfa", "#fef3c7", "#facc15"),
+  drawn("frame", "combine_star_and_shrine", "Comet", "comet", "#2563eb", "#f8fafc", "#f9a8d4"),
+  drawn("picture", "combine_double_bark", "Two Pups", "two-pups", "#bae6fd", "#f472b6"),
+  drawn("frame", "combine_youre_next", "Torch", "torch", "#16a34a", "#fde047", "#dc2626"),
+  drawn("frame", "combine_rivals_since_childhood", "Win and Save", "win-and-save", "#16a34a", "#18181b", "#f97316"),
+  drawn("cover", "combine_league_of_villains", "Hideout", "hideout", "#0f172a", "#475569", "#7f1d1d"),
+  drawn("cover", "combine_nine_hearts_one_power", "One For All", "one-for-all", "#14532d", "#4ade80", "#fef08a"),
+  drawn("frame", "combine_half_cold_half_hot", "Todoroki House", "todoroki-house", "#e0f2fe", "#38bdf8", "#dc2626"),
+  drawn("cover", "combine_team_7", "Bell Test", "bell-test", "#f97316", "#1d4ed8", "#f9a8d4"),
+  drawn("frame", "combine_power_of_youth", "Leg Weights", "leg-weights", "#15803d", "#ea580c", "#bbf7d0"),
+  drawn("frame", "combine_the_legendary_three", "Toad, Slug, Snake", "toad-slug-snake", "#dc2626", "#86efac", "#7e22ce"),
+  drawn("frame", "combine_one_to_nine", "Nine Tails", "nine-tails", "#ea580c", "#fef08a", "#7c2d12"),
+  drawn("frame", "combine_maybe_next_time", "Brothers", "brothers", "#18181b", "#dc2626", "#1e3a8a"),
+  drawn("cover", "combine_snow_on_the_bridge", "Great Naruto Bridge", "snowy-bridge", "#94a3b8", "#e0f2fe", "#f8fafc"),
+  drawn("cover", "combine_will_of_fire", "Hokage Rock", "hokage-rock", "#7c2d12", "#f97316", "#fde68a"),
+  drawn("frame", "combine_el_psy_kongroo", "World Line", "world-line", "#431407", "#fb923c", "#fef3c7"),
+  drawn("cover", "combine_future_gadget_lab", "Divergence Meter", "divergence-meter", "#1c1917", "#9a3412", "#fb923c"),
+  drawn("picture", "combine_downstairs_neighbors", "Old TV", "old-tv", "#a8a29e", "#44403c"),
+  drawn("cover", "combine_karakura_crew", "Karakura Night", "karakura-night", "#1e1b4b", "#f97316", "#e0f2fe"),
+  drawn("frame", "combine_pride_of_the_kuchiki", "Snow and Petals", "snow-and-petals", "#e0f2fe", "#f9a8d4", "#18181b"),
+  drawn("frame", "combine_the_three_traitors", "Hogyoku", "hogyoku", "#4c1d95", "#f8fafc", "#7e22ce"),
+  drawn("cover", "combine_ten_swords", "Las Noches", "las-noches", "#0f172a", "#cbd5e1", "#f8fafc"),
+  drawn("picture", "combine_the_heart_in_my_hand", "Ashes", "ashes", "#bbf7d0", "#1c1917"),
+  drawn("frame", "combine_urahara_shop", "Striped Hat", "striped-hat", "#15803d", "#f8fafc", "#14532d"),
+  drawn("cover", "combine_living_blades", "Inner World", "inner-world", "#0c4a6e", "#7dd3fc", "#fbcfe8"),
+  drawn("cover", "combine_worst_party_ever", "Axel at Noon", "axel-at-noon", "#38bdf8", "#fde68a", "#ef4444"),
+  drawn("frame", "combine_self_proclaimed_rivals", "Crimson Eyes", "crimson-eyes", "#dc2626", "#18181b", "#f9a8d4"),
+  drawn("frame", "combine_demon_kings_generals", "Mask of Vanir", "vanir-mask", "#18181b", "#f8fafc", "#7e22ce"),
+  drawn("picture", "combine_megumins_house", "Empty Rice Bowl", "empty-rice-bowl", "#fecaca", "#7f1d1d"),
+  drawn("cover", "combine_the_hero_party", "Statue in the Square", "hero-statue", "#7dd3fc", "#f8fafc", "#86efac"),
+  drawn("cover", "combine_on_the_road_again", "Road North", "road-north", "#fb923c", "#c4b5fd", "#365314"),
+  drawn("frame", "combine_a_thousand_years_of_lessons", "Old Magic", "old-magic", "#fde68a", "#dc2626", "#f8fafc"),
+  drawn("picture", "combine_cold_shoulder", "Sulking", "sulking", "#c4b5fd", "#5b21b6"),
+  drawn("frame", "combine_scales_of_obedience", "Aura's Scales", "aura-scales", "#9d174d", "#fbbf24", "#581c87"),
+  drawn("frame", "combine_melting_point", "Thin Ice", "thin-ice", "#e0f2fe", "#7dd3fc", "#fda4af"),
+  drawn("cover", "combine_four_in_the_thaw", "First Warm Day", "first-warm-day", "#bae6fd", "#fef9c3", "#fbcfe8"),
+  drawn("frame", "combine_shinonome_lab", "Wind-up Key", "wind-up-key", "#dc2626", "#fef3c7", "#3b82f6"),
+  drawn("cover", "combine_three_ordinary_girls", "Perfectly Normal Day", "perfectly-normal-day", "#38bdf8", "#fef08a", "#4ade80"),
+  drawn("picture", "combine_love_is_a_rocket_launcher", "Direct Hit", "direct-hit", "#fdba74", "#9a3412"),
+  drawn("frame", "combine_the_danger_in_my_heart", "Library Seat", "library-seat", "#1e1b4b", "#f9a8d4", "#fde68a"),
+  drawn("cover", "combine_yamadas_table", "Snack Break", "snack-break", "#fde68a", "#fbcfe8", "#93c5fd"),
+  drawn("frame", "combine_our_friday_nights", "Pizza and Games", "pizza-and-games", "#1e3a8a", "#f97316", "#fde68a"),
+  drawn("frame", "combine_first_and_second_prettiest", "Gold and Navy", "gold-and-navy", "#fde047", "#f8fafc", "#1e3a8a"),
+  drawn("cover", "combine_room_for_five", "Maki's Room", "makis-room", "#312e81", "#c4b5fd", "#fde68a"),
+  drawn("cover", "combine_the_forgers", "Family Photo", "family-photo", "#0f766e", "#fecdd3", "#f8fafc"),
+  drawn("frame", "combine_strictly_business", "Grenade Pin Ring", "grenade-pin", "#15803d", "#18181b", "#dc2626"),
+  drawn("picture", "combine_plan_b", "Heh", "heh", "#fbcfe8", "#be185d"),
+  drawn("frame", "combine_wise_guys", "Top Secret", "top-secret", "#3f3f46", "#d6d3d1", "#15803d"),
+  drawn("cover", "combine_hayakawa_household", "Breakfast for Three", "breakfast", "#fde68a", "#fb923c", "#7dd3fc"),
+  drawn("frame", "combine_midnight_swim", "School Pool", "school-pool", "#1e1b4b", "#22d3ee", "#a855f7"),
+  drawn("cover", "combine_devils_contract", "The Price", "the-price", "#18181b", "#ea580c", "#581c87"),
+  drawn("picture", "combine_easy_revenge", "Last Cigarette", "last-cigarette", "#d6d3d1", "#1c1917"),
+  drawn("cover", "combine_peek_a_boo", "Under the Sea", "under-the-sea", "#0c4a6e", "#06b6d4", "#a5f3fc"),
+  drawn("frame", "combine_partners_in_crime", "Oolong Tea", "oolong-tea", "#92400e", "#fbbf24", "#fef3c7"),
+  drawn("frame", "combine_not_really_dating", "Dive Buddies", "dive-buddies", "#0e7490", "#f8fafc", "#1e3a8a"),
+  drawn("frame", "combine_needle_and_sparkle", "Gyaru Stitch", "gyaru-stitch", "#f9a8d4", "#fde68a", "#1e3a8a"),
+  drawn("frame", "combine_inui_sisters", "Lace", "lace", "#f8fafc", "#c4b5fd", "#18181b"),
+  drawn("cover", "combine_doll_makers", "Hina Workshop", "hina-workshop", "#b91c1c", "#fbbf24", "#fef3c7"),
+  drawn("frame", "combine_stay_cool", "Night Sky and Blue Rose", "sky-and-rose", "#18181b", "#38bdf8", "#e0f2fe"),
+  drawn("frame", "combine_mothers_rosario", "Eleven Hits", "eleven-hits", "#7e22ce", "#f8fafc", "#f9a8d4"),
+  drawn("cover", "combine_sleeping_knights", "Monument of Swordsmen", "monument-of-swordsmen", "#581c87", "#a78bfa", "#fde68a"),
+  drawn("picture", "combine_moonlit_black_cats", "Red-Nosed Reindeer", "reindeer", "#bae6fd", "#1e3a8a"),
+  drawn("frame", "combine_integrity_knights", "Golden Osmanthus", "golden-osmanthus", "#fbbf24", "#f8fafc", "#1d4ed8"),
+  drawn("frame", "combine_art_is_an_explosion", "Big Boom", "big-boom", "#18181b", "#f97316", "#fef08a"),
+  drawn("cover", "combine_absolute_zero", "Deep Freeze", "deep-freeze", "#0c4a6e", "#7dd3fc", "#f8fafc"),
+  drawn("frame", "combine_undercover", "Double Life", "double-life", "#18181b", "#d6d3d1", "#0f766e"),
+  drawn("cover", "combine_good_dogs", "Dog Park", "dog-park", "#86efac", "#7dd3fc", "#fef3c7"),
 ]
 
 const byCode = new Map(COSMETICS.map((item) => [ item.code, item ]))

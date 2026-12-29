@@ -5,14 +5,14 @@ import { AdminListBody, AdminSearch, RowsSkeleton } from "@/components/admin/adm
 import { AdminPageHeader } from "@/components/admin/admin-page-header"
 import { AdminRow, AdminRows } from "@/components/admin/admin-rows"
 import { EventBadge } from "@/components/admin/event-badge"
-import { cardTagFindAll } from "@/lib/api/db/api.card-tag"
+import { cardTagAdminFindAll } from "@/lib/api/db/api.card-tag"
 import { Admin } from "@/lib/const/const.url"
 import { useAdminList } from "@/lib/hook/use-admin-data"
 
 const FILTERS = [ "search" ]
 
 export default function TagsPage() {
-  const list = useAdminList(cardTagFindAll, { filters: FILTERS })
+  const list = useAdminList(cardTagAdminFindAll, { filters: FILTERS })
 
   return (
     <div className={"p-4 sm:p-8"}>

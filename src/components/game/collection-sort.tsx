@@ -13,6 +13,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import type { CardSortField, CardSortOrder } from "@/lib/api/db/api.card"
+import { packFindAll } from "@/lib/api/db/api.pack"
+import { useRemote } from "@/lib/hook/use-remote"
 import { cn } from "@/lib/utils"
 import Image from "next/image"
 
@@ -90,6 +92,11 @@ interface CollectionSortMenuProps {
 }
 
 export function CollectionSortMenu({ children, event = null, onEventChange, changed }: CollectionSortMenuProps) {
+  // Only events that have opened, so the list does not give away what is coming.
+  const { data: packs } = useRemote("event-packs", () => packFindAll({ page: 1, page_size: 100, is_event: true }))
+  const events = (Object.keys(EVENTS) as CardEvent[]).filter((key) => packs?.some((pack) => pack.event === key))
+  const hasEvents = !!onEventChange && events.length > 0
+
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger
@@ -102,11 +109,11 @@ export function CollectionSortMenu({ children, event = null, onEventChange, chan
 
       <DropdownMenuContent align={"end"} className={"glass-panel w-80 max-w-[calc(100vw-2rem)] p-1.5 [&>[role=separator]:last-child]:hidden"} sideOffset={8}>
         {children}
-        {onEventChange && <DropdownMenuLabel className={LABEL}>Event</DropdownMenuLabel>}
+        {hasEvents && <DropdownMenuLabel className={LABEL}>Event</DropdownMenuLabel>}
 
-        {onEventChange && (
+        {hasEvents && (
           <div className={"grid grid-cols-2 gap-1"}>
-            {(Object.keys(EVENTS) as CardEvent[]).map((key) => {
+            {events.map((key) => {
               return (
               // Tapping the chosen event again clears it.
                 <DropdownMenuCheckboxItem

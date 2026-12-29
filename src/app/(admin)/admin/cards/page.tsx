@@ -3,8 +3,8 @@
 import { AdminListBody, AdminSearch, AdminSelect, GridSkeleton } from "@/components/admin/admin-list"
 import { AdminPageHeader } from "@/components/admin/admin-page-header"
 import { CardGrid, toGridCard } from "@/components/admin/card-grid"
-import { cardFindAll } from "@/lib/api/db/api.card"
-import { cardTagFindAll, type CardTagPayload } from "@/lib/api/db/api.card-tag"
+import { cardAdminFindAll } from "@/lib/api/db/api.card"
+import { cardTagAdminFindAll, type CardTagPayload } from "@/lib/api/db/api.card-tag"
 import { RARITIES, RARITY_COLORS } from "@/lib/const/const.rarity"
 import { useAdminList } from "@/lib/hook/use-admin-data"
 import { useEffect, useState } from "react"
@@ -19,11 +19,11 @@ const SORTS = [
 ]
 
 export default function CardsPage() {
-  const list = useAdminList(cardFindAll, { filters: FILTERS })
+  const list = useAdminList(cardAdminFindAll, { filters: FILTERS })
   const [ tags, setTags ] = useState<CardTagPayload[]>([])
 
   useEffect(() => {
-    void cardTagFindAll({ page: 1, page_size: 100 }).then(({ response }) => setTags(response?.payload ?? []))
+    void cardTagAdminFindAll({ page: 1, page_size: 100 }).then(({ response }) => setTags(response?.payload ?? []))
   }, [])
 
   return (

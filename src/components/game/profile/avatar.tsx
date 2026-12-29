@@ -1,3 +1,4 @@
+import { Framed } from "@/components/game/cosmetic-art"
 import { Picture } from "@/components/game/profile/art"
 import { cosmeticOf } from "@/lib/cosmetics"
 import type { PlayerPayload } from "@/lib/api/db/api.profile"
@@ -22,6 +23,14 @@ export const frameName = (frame: string) => cosmeticOf(frame)?.name ?? (isEvent(
 /** A player's picture in the frame they picked, with the frame's icon on its corner. */
 export function Avatar({ player, size }: { player: Pick<PlayerPayload, "picture" | "frame">, size: number }) {
   const { frame, picture } = player
+  const art = cosmeticOf(frame)?.art
+
+  if (art) return (
+    <Framed frame={art} size={size}>
+      <Picture className={"h-full w-full"} picture={picture} />
+    </Framed>
+  )
+
   const ring = cosmeticOf(frame)?.background ?? (isEvent(frame) ? `linear-gradient(135deg, #fff, ${EVENTS[frame].color} 35%, color-mix(in srgb, ${EVENTS[frame].color} 55%, #000))` : RINGS[frame] ?? RINGS.common)
   const icon = size * 0.38
 

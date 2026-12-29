@@ -16,7 +16,7 @@ import { ShowcaseBar, type Spots } from "@/components/game/profile/showcase-bar"
 import { useSteps } from "@/components/game/use-steps"
 import type { ChallengePayload } from "@/lib/api/db/api.challenge"
 import type { ArtPayload, CollectionCardPayload, CollectionPayload, ProfilePayload, UpdateProfileRequest } from "@/lib/api/db/api.profile"
-import { isFrame } from "@/lib/challenge"
+import { isCombine, isFrame } from "@/lib/challenge"
 import { RARITIES } from "@/lib/const/const.rarity"
 import { type CosmeticKind, cosmeticOf, COSMETICS } from "@/lib/cosmetics"
 import { SHOWCASE_SIZE } from "@/lib/silly"
@@ -110,9 +110,9 @@ export function EditPage({ profile, collection, challenges = NO_CHALLENGES, fail
   // Something that was tapped but not put on.
   const [ peek, setPeek ] = useState<string | null>(null)
   const worn = { cards: null, picture: profile.picture?.code, cover: profile.cover?.code, frame: profile.frame, title: profile.title?.code, bio: null }[tab] ?? null
-  /** Our own art of one kind, as far as its challenge is in the game. */
+  /** Our own art of one kind, as far as its challenge is in the game. What a set of cards gives stays a secret until it is solved. */
   const ownArt = (kind: CosmeticKind): Choice[] => COSMETICS
-    .filter((item) => item.kind === kind && challenges.some((challenge) => challenge.code === item.from) && has(item.name, search))
+    .filter((item) => item.kind === kind && challenges.some((challenge) => challenge.code === item.from && (challenge.is_earned || !isCombine(challenge))) && has(item.name, search))
     .map((item) => ({ code: item.code, image: null, name: item.name, from: item.from, isOwned: earned.has(item.from) }))
 
   function choices(): Choice[] {

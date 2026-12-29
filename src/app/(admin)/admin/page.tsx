@@ -5,9 +5,9 @@ import { AdminPageHeader } from "@/components/admin/admin-page-header"
 import { RecentChanges } from "@/components/admin/changes"
 import { DashboardStatCard } from "@/components/admin/dashboard-stat-card"
 import type { HttpResponse } from "@/lib/api/db/api"
-import { animeFindAll } from "@/lib/api/db/api.anime"
-import { cardFindAll } from "@/lib/api/db/api.card"
-import { cardTagFindAll } from "@/lib/api/db/api.card-tag"
+import { animeAdminFindAll } from "@/lib/api/db/api.anime"
+import { cardAdminFindAll } from "@/lib/api/db/api.card"
+import { cardTagAdminFindAll } from "@/lib/api/db/api.card-tag"
 import { checkInPlanFindAll } from "@/lib/api/db/api.check-in"
 import { packAdminFindAll } from "@/lib/api/db/api.pack"
 import { packPoolFindAll } from "@/lib/api/db/api.pack-pool"
@@ -24,9 +24,9 @@ interface Stat {
 }
 
 const STATS: Stat[] = [
-  { label: "Cards", href: Admin.Cards.List, icon: Layers, find: cardFindAll },
-  { label: "Tags", href: Admin.Tags.List, icon: Tag, find: cardTagFindAll },
-  { label: "Anime", href: Admin.Anime.List, icon: Film, find: animeFindAll },
+  { label: "Cards", href: Admin.Cards.List, icon: Layers, find: cardAdminFindAll },
+  { label: "Tags", href: Admin.Tags.List, icon: Tag, find: cardTagAdminFindAll },
+  { label: "Anime", href: Admin.Anime.List, icon: Film, find: animeAdminFindAll },
   { label: "Packs", href: Admin.Packs.List, icon: Gift, find: packAdminFindAll },
   { label: "Pools", href: Admin.Pools.List, icon: Boxes, find: packPoolFindAll },
   { label: "Check-ins", href: Admin.CheckIns.List, icon: CalendarCheck, find: checkInPlanFindAll },

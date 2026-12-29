@@ -21,7 +21,8 @@ const PACK_TYPES: Array<{ value: PackType, icon: string, label: string, tint: st
 ]
 
 interface RailButtonProps {
-  active:     boolean
+  /** Leave out for a button that only does something. */
+  active?:    boolean
   group:      string
   icon:       string
   label:      string
@@ -41,7 +42,7 @@ export function RailButton({ active, group, icon, label, thumb, className, onCli
         "relative flex h-12.5 w-11 items-center justify-center rounded-full transition-opacity duration-200",
         // Taller where the screen has room for all seven above the bottom bar.
         "[@media(min-height:700px)]:h-15",
-        !active && "opacity-65 hover:opacity-100",
+        active === false && "opacity-65 hover:opacity-100",
         className,
       )}
       type={"button"}
@@ -65,23 +66,26 @@ export function RailButton({ active, group, icon, label, thumb, className, onCli
 
 interface CollectionRailProps {
   tab:              CollectionTab
-  onTabChange:      (tab: CollectionTab) => void
+  /** Leave out to hide the cards and packs buttons. */
+  onTabChange:      ((tab: CollectionTab) => void) | undefined
   /** Leave out to hide the rarity buttons. */
   onRarityChange:   ((rarity: Rarity) => void) | undefined
   rarity:           Rarity | null
   /** Leave out to hide the pack type buttons. */
   onPackTypeChange: ((type: PackType) => void) | undefined
   packType:         PackType | null
+  /** Leave out to hide the button. */
+  onCombine?:       () => void
 }
 
 /** Floating glass bar on the left of the collection: what to list, and which rarity or kind of pack. */
-export function CollectionRail({ tab, onTabChange, rarity, onRarityChange, packType, onPackTypeChange }: CollectionRailProps) {
+export function CollectionRail({ tab, onTabChange, rarity, onRarityChange, packType, onPackTypeChange, onCombine }: CollectionRailProps) {
   return (
     <MotionConfig reducedMotion={"user"}>
       {/* layoutRoot: the thumb is measured inside this bar, so page scroll cannot throw it off */}
       <motion.div layoutRoot className={"pointer-events-none fixed left-1/2 top-[calc(5.75rem+var(--safe-top))] z-30 w-full max-w-[480px] -translate-x-1/2 pl-4"}>
         <div className={"glass-island pointer-events-auto flex w-13 flex-col items-center gap-0.5 py-[3px]"}>
-          {TABS.map(({ value, icon, label }) => (
+          {onTabChange && TABS.map(({ value, icon, label }) => (
             <RailButton
               active={tab === value}
               group={"tab"}
@@ -95,7 +99,7 @@ export function CollectionRail({ tab, onTabChange, rarity, onRarityChange, packT
 
           {onRarityChange && (
             <>
-              <div className={"my-1 h-px w-6 bg-white/15"} />
+              {onTabChange && <div className={"my-1 h-px w-6 bg-white/15"} />}
 
               {RARITIES.map((r) => (
                 <RailButton
@@ -131,6 +135,13 @@ export function CollectionRail({ tab, onTabChange, rarity, onRarityChange, packT
             </>
           )}
         </div>
+
+        {/* On its own, because it goes somewhere and filters nothing */}
+        {onCombine && (
+          <div className={"glass-island pointer-events-auto mt-2 flex w-13 flex-col items-center py-[3px]"}>
+            <RailButton group={"combine"} icon={"/nav/combine.svg"} label={"Combine cards"} onClick={onCombine} />
+          </div>
+        )}
       </motion.div>
     </MotionConfig>
   )

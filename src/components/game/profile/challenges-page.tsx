@@ -11,10 +11,12 @@ import { useEchoes } from "@/components/provider/EchoProvider"
 import { useUser } from "@/components/provider/UserProvider"
 import { challengeClaim, challengeFindAll, type ChallengePayload } from "@/lib/api/db/api.challenge"
 import { profileFindChallenges, type ProfilePayload, type UpdateProfileRequest } from "@/lib/api/db/api.profile"
-import { isFrame, putOn } from "@/lib/challenge"
+import { Private } from "@/lib/const/const.url"
+import { isCombine, isFrame, putOn } from "@/lib/challenge"
 import { getRemote, setRemote, useRemote } from "@/lib/hook/use-remote"
 import { cn } from "@/lib/utils"
 import { AnimatePresence, motion } from "framer-motion"
+import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 
 const VIEWS = [ "Closest", "All", "Done" ] as const
@@ -36,6 +38,7 @@ interface ChallengesPageProps {
 
 /** Every challenge of a player with how to do it. On their own, a tap on one that is done puts on all it gives. */
 export function ChallengesPage({ profile, isMine, goTo, onBack, onChange }: ChallengesPageProps) {
+  const router = useRouter()
   const { setCoin } = useUser()
   const { reload: reloadEchoes } = useEchoes()
   const { revision, setClaimable, search: onSearch, unlock } = useChallenges()
@@ -108,6 +111,7 @@ export function ChallengesPage({ profile, isMine, goTo, onBack, onChange }: Chal
       key={item.code}
       player={profile}
       onClaim={isMine ? () => claim([ item ], item.code) : undefined}
+      onSolve={isMine && isCombine(item) ? () => router.push(`${Private.Collection}?view=combine&set=${encodeURIComponent(item.code)}&from=profile`) : undefined}
       onWear={isMine ? () => onChange(putOn(item)) : undefined}
     />
   )

@@ -3,7 +3,7 @@
 import { AdminListBody, GridSkeleton } from "@/components/admin/admin-list"
 import type { CardEvent } from "@/components/game/event-effect"
 import { GameCard, type Rarity } from "@/components/game/game-card"
-import { cardFindAll, type CardPayload } from "@/lib/api/db/api.card"
+import { cardAdminFindAll, type CardPayload } from "@/lib/api/db/api.card"
 import { Admin } from "@/lib/const/const.url"
 import { useAdminList } from "@/lib/hook/use-admin-data"
 import Link from "next/link"
@@ -62,7 +62,7 @@ type RelatedCardsBy = { tag_id: string } | { anime_id: string }
 
 /** Every card with one tag or from one anime. */
 export function RelatedCards({ by }: { by: RelatedCardsBy }) {
-  const list = useAdminList(cardFindAll, { fixed: { ...by, sort_by: "favorite", sort_direction: "desc" }})
+  const list = useAdminList(cardAdminFindAll, { fixed: { ...by, sort_by: "favorite", sort_direction: "desc" }})
 
   return (
     <AdminListBody list={list} noun={"card"} skeleton={<GridSkeleton />}>

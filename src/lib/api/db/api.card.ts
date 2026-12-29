@@ -53,6 +53,8 @@ export interface CardFindAllQuery extends PaginationQuery {
   owned?:          boolean
   /** Player list only. */
   event?:          CardEvent
+  /** true for the cards of any event, false for the rest. Player list only. */
+  is_event?:       boolean
   sort_by?:        CardSortField
   sort_direction?: CardSortOrder
 }
@@ -62,6 +64,18 @@ export async function cardFindAll(query: CardFindAllQuery) {
 
   return await api.get<HttpResponse<CardPayload[]>>({
     url:         "/v1/card",
+    params:      query,
+    bearerToken: token,
+    serviceKey:  Env.systemServiceKey,
+  })
+}
+
+// Admin: also the cards of packs in no pool
+export async function cardAdminFindAll(query: CardFindAllQuery) {
+  const token = await findCookie(Cookie.accessToken)
+
+  return await api.get<HttpResponse<CardPayload[]>>({
+    url:         "/v1/admin/card",
     params:      query,
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,

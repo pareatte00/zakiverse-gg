@@ -30,6 +30,18 @@ export async function animeFindAll(query: PaginationQuery) {
   })
 }
 
+// Admin: also the anime without a pack in a pool
+export async function animeAdminFindAll(query: PaginationQuery) {
+  const token = await findCookie(Cookie.accessToken)
+
+  return await api.get<HttpResponse<AnimePayload[]>>({
+    url:         "/v1/admin/anime",
+    params:      query,
+    bearerToken: token,
+    serviceKey:  Env.systemServiceKey,
+  })
+}
+
 export async function animeFindOneById(id: string) {
   const token = await findCookie(Cookie.accessToken)
 

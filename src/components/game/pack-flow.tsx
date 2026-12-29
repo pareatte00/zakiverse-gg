@@ -3,7 +3,7 @@
 import { PackCard } from "@/components/game/pack-card"
 import type { PackArt } from "@/lib/api/db/api.pack"
 import { useReducedMotion } from "framer-motion"
-import { type PointerEvent, useEffect, useRef, useState } from "react"
+import { type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react"
 
 interface PackFlowProps<T extends PackArt> {
   packs:     T[]
@@ -21,10 +21,11 @@ const DRAG_FROM = 6
 /** How far a flick carries on, in milliseconds of its speed. */
 const GLIDE_MS = 260
 
-/** Packs you swipe through: the middle one is big, the ones beside it turn away. */
+/** Packs you swipe through: the middle one is big, the ones beside it turn away, a little higher to stay clear of the corners below. */
 export function PackFlow<T extends PackArt>({ packs, width, isPaused, onChange, onSelect }: PackFlowProps<T>) {
   const ref = useRef<HTMLDivElement>(null)
   const [ at, setAt ] = useState(0)
+  const middle = useRef(0)
   const isStill = useReducedMotion()
   const drag = useRef<{ x: number, left: number, speed: number, lastX: number, lastAt: number, isMoving: boolean } | null>(null)
 
@@ -43,7 +44,7 @@ export function PackFlow<T extends PackArt>({ packs, width, isPaused, onChange, 
         const by = Math.max(-1.5, Math.min(1.5, off))
         const inner = item.firstElementChild as HTMLElement
 
-        inner.style.transform = `perspective(800px) translateX(${-by * 14}%) rotateY(${-by * 32}deg) scale(${1 - Math.abs(by) * 0.2})`
+        inner.style.transform = `perspective(800px) translate(${-by * 18}%, ${-Math.abs(by) * 8}%) rotateY(${-by * 32}deg) scale(${1 - Math.abs(by) * 0.28})`
         inner.style.filter = by === 0 ? "" : `brightness(${1 - Math.abs(by) * 0.45})`
         item.style.zIndex = String(10 - Math.round(Math.abs(off) * 2))
 
@@ -66,7 +67,15 @@ export function PackFlow<T extends PackArt>({ packs, width, isPaused, onChange, 
     }
   }, [ packs ])
 
-  useEffect(() => onChange(at), [ at, onChange ])
+  useEffect(() => {
+    middle.current = at
+    onChange(at)
+  }, [ at, onChange ])
+
+  // A new size moves every pack, so bring the same one back to the middle.
+  useLayoutEffect(() => {
+    if (ref.current) ref.current.scrollLeft = middle.current * width
+  }, [ width ])
 
   const goTo = (index: number) => ref.current?.scrollTo({ left: index * width, behavior: isStill ? "auto" : "smooth" })
 
@@ -122,9 +131,10 @@ export function PackFlow<T extends PackArt>({ packs, width, isPaused, onChange, 
     }
   }
 
+  // The row cuts off what is taller than itself, so it keeps room for a tilted pack without moving what is around it.
   return (
     <div
-      className={"relative flex cursor-grab snap-x snap-mandatory overflow-x-auto py-2 [scrollbar-width:none] active:cursor-grabbing"}
+      className={"relative -my-10 flex cursor-grab snap-x snap-mandatory overflow-x-auto py-12 [scrollbar-width:none] active:cursor-grabbing"}
       ref={ref}
       style={{ paddingInline: `calc(50% - ${width / 2}px)` }}
       onDragStart={(e) => e.preventDefault()}

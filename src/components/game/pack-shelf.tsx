@@ -26,18 +26,23 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 const MAX_WIDTH = 270
 const MIN_WIDTH = 120
 /** Room for the round buttons, left and right together. */
-const BESIDE = 150
+const BESIDE = 170
+/** Never more than this, however many packs there are. */
+const MAX_DASHES = 7
+const DASH_GAP = 6
+/** A dash and its gap. The white one is as long as two of them. */
+const DASH_STEP = 16
+/** The dashes above the pack, with the gap under them. */
+const DASHES_HEIGHT = 20
 /** How much taller than wide a pack is, with room to tilt. */
 const PACK_SHAPE = 2
 /** As big as fits, so the page never has to scroll. */
-const fitWidth = ({ width, height }: { width: number, height: number }) => Math.round(Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, width - BESIDE, height / PACK_SHAPE)))
+const fitWidth = ({ width, height }: { width: number, height: number }) => Math.round(Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, width - BESIDE, (height - DASHES_HEIGHT) / PACK_SHAPE)))
 const DAY_MS = 86_400_000
 /** How often to look for the next packs once their time has come. */
 const REFRESH_MS = 15_000
 /** After this many packs without it, the device cannot do 3D. */
 const MAX_FAILURES = 2
-/** Up to this many packs get a dot, more get a number. */
-const MAX_DOTS = 8
 
 /** A pack that can be opened now, and what its pool says about it. */
 interface ShelfPack extends PackPoolPackItem {
@@ -74,14 +79,14 @@ function plan({ closeAt, endsAt, nextAt }: ShelfPack) {
   return `New packs ${when(endsAt)}${closeAt && nextAt ? `, until ${day(closeAt)}` : ""}`
 }
 
-/** What these packs are, and how long they stay. */
+/** What this pack is, and how long it stays. Always as high as a name of two lines, so the packs sit in the same place on both tabs. */
 function ShelfHeader({ pack }: { pack: ShelfPack }) {
   return (
-    <div className={"mx-4 mt-3 flex shrink-0 items-center gap-3"}>
+    <div className={"mx-4 mt-1 flex h-15.5 shrink-0 items-center gap-3"}>
       <EventIcon event={pack.event} size={36} />
 
       <div className={"min-w-0 flex-1"}>
-        <h2 className={"text-[1.0625rem]/5.5 font-semibold text-stone-50"}>{pack.name}</h2>
+        <h2 className={"line-clamp-2 text-[1.0625rem]/5.5 font-semibold text-stone-50"}>{pack.name}</h2>
         <p className={"text-[0.8125rem]/4.5 font-medium text-stone-300"}>{plan(pack)}</p>
       </div>
 
@@ -90,16 +95,25 @@ function ShelfHeader({ pack }: { pack: ShelfPack }) {
   )
 }
 
-/** Which of the packs is in the middle. */
-function Dots({ at, count }: { at: number, count: number }) {
-  if (count < 2) return null
-  if (count > MAX_DOTS) return <p className={"text-[0.8125rem]/4.5 font-medium tabular-nums text-stone-300"}>{at + 1} of {count}</p>
+/** Which of the packs is in the middle. With more packs than dashes, the row slides along with them, and gets smaller towards a side that has more. */
+function Dashes({ at, count }: { at: number, count: number }) {
+  const shown = Math.min(count, MAX_DASHES)
+  const first = Math.max(0, Math.min(count - shown, at - Math.floor(shown / 2)))
+  const last = first + shown - 1
+  /** 0 for the outermost dash on a side that goes on, 1 for the one next to it. */
+  const fromMore = (i: number) => Math.min(first > 0 ? i - first : Infinity, last < count - 1 ? last - i : Infinity)
 
   return (
-    <div aria-hidden className={"flex gap-1.5"}>
-      {Array.from({ length: count }, (_, i) => (
-        <span className={cn("h-1.5 w-1.5 rounded-full bg-white/25 transition-[width,background-color] duration-200", i === at && "w-4 bg-stone-50")} key={i} />
-      ))}
+    <div aria-label={`Pack ${at + 1} of ${count}`} className={"mx-auto mb-4 h-1 shrink-0 overflow-hidden"} role={"status"} style={{ width: (shown + 1) * DASH_STEP - DASH_GAP }}>
+      <div className={"flex h-full transition-transform duration-300 ease-out motion-reduce:transition-none"} style={{ gap: DASH_GAP, transform: `translateX(${-first * DASH_STEP}px)` }}>
+        {count > 1 && Array.from({ length: count }, (_, i) => (
+          <span
+            className={cn("h-full shrink-0 rounded-full bg-white/25 transition-[width,scale,background-color,opacity] duration-300 ease-out motion-reduce:transition-none", i === at && "bg-white", fromMore(i) === 1 && "scale-x-65", fromMore(i) === 0 && "scale-x-40 opacity-70", (i < first || i > last) && "scale-x-0 opacity-0")}
+            key={i}
+            style={{ width: i === at ? DASH_STEP * 2 - DASH_GAP : DASH_STEP - DASH_GAP }}
+          />
+        ))}
+      </div>
     </div>
   )
 }
@@ -340,17 +354,10 @@ export function PackShelf() {
             <>
               <ShelfHeader pack={pack} />
 
-              {/* The shadow under the packs may reach over the dots */}
-              <div className={"mt-2 flex min-h-0 flex-1 items-center"} ref={measure}>
-                {packWidth !== null && (
-                  <div className={"-mb-6 w-full"}>
-                    <PackFlow isPaused={isBusy} key={shown.map((item) => item.id).join()} packs={shown} width={packWidth} onChange={setAt} onSelect={(item) => handleInspect(item)} />
-                  </div>
-                )}
-              </div>
-
-              <div className={"relative flex h-4.5 shrink-0 items-center justify-center"}>
-                <Dots at={shown.indexOf(pack)} count={shown.length} />
+              {/* A little above the middle of what is left. The room below keeps the packs at the sides clear of Echo Pick and Missions */}
+              <div className={"mb-7 mt-1 flex min-h-0 flex-1 flex-col before:flex-1 after:flex-2"} ref={measure}>
+                <Dashes at={shown.indexOf(pack)} count={shown.length} />
+                {packWidth !== null && <PackFlow isPaused={isBusy} key={shown.map((item) => item.id).join()} packs={shown} width={packWidth} onChange={setAt} onSelect={(item) => handleInspect(item)} />}
               </div>
             </>
           )
