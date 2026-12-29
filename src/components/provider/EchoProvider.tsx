@@ -3,10 +3,9 @@
 import { EchoPickOverlay } from "@/components/game/echo-pick-overlay"
 import type { EchoListPayload, EchoPayload } from "@/lib/api/db/api.echo"
 import { echoFindAll } from "@/lib/api/db/api.echo"
+import { useRefresh } from "@/lib/hook/use-refresh"
 import { AnimatePresence } from "framer-motion"
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react"
-
-const REFRESH_MS = 60_000
 
 interface EchoContextValue {
   /** null until it is loaded. */
@@ -30,21 +29,10 @@ export function EchoProvider({ children }: { children: ReactNode }) {
   const open = useCallback((echo: EchoPayload, onClose?: () => void) => setOpened({ echo, onClose }), [])
 
   useEffect(() => {
-    const refresh = () => {
-      if (document.visibilityState === "visible") void reload()
-    }
-
-    refresh()
-
-    const id = setInterval(refresh, REFRESH_MS)
-
-    document.addEventListener("visibilitychange", refresh)
-
-    return () => {
-      clearInterval(id)
-      document.removeEventListener("visibilitychange", refresh)
-    }
+    if (document.visibilityState === "visible") void reload()
   }, [ reload ])
+
+  useRefresh(reload)
 
   return (
     <EchoContext value={{ list, reload, open }}>

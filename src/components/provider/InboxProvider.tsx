@@ -12,6 +12,7 @@ import { inboxClaim, inboxFindAll, type InboxMessagePayload, inboxRead } from "@
 import type { PackPayload } from "@/lib/api/db/api.pack"
 import { Private } from "@/lib/const/const.url"
 import { useMayInterrupt } from "@/lib/hook/use-quiet"
+import { useRefresh } from "@/lib/hook/use-refresh"
 import { echoHit } from "@/lib/echo"
 import { canClaim, isGift, newPacksOf } from "@/lib/inbox"
 import { keepPushAlive } from "@/lib/push"
@@ -19,7 +20,6 @@ import { AnimatePresence } from "framer-motion"
 import { usePathname, useRouter } from "next/navigation"
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 
-const REFRESH_MS = 60_000
 /** Until here the big pulls were looked at. */
 const SEEN_KEY = "pulls-seen-at"
 /** Until here Eternals had their banner. */
@@ -81,21 +81,10 @@ export function InboxProvider({ children }: { children: ReactNode }) {
     setSeenAt(localStorage.getItem(SEEN_KEY) ?? "")
     void keepPushAlive().catch(() => null)
 
-    const refresh = () => {
-      if (document.visibilityState === "visible") void reload()
-    }
-
-    refresh()
-
-    const id = setInterval(refresh, REFRESH_MS)
-
-    document.addEventListener("visibilitychange", refresh)
-
-    return () => {
-      clearInterval(id)
-      document.removeEventListener("visibilitychange", refresh)
-    }
+    if (document.visibilityState === "visible") void reload()
   }, [ reload ])
+
+  useRefresh(reload)
 
   const isHome = pathname === Private.Home
   const isNamed = !!user?.is_name_chosen

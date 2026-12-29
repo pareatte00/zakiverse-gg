@@ -8,11 +8,11 @@ import { Drawer, DrawerContent, DrawerDescription, DrawerTitle, DrawerTrigger } 
 import { friendAdd, friendFindAll, type FriendPayload, friendRemove, friendSearch } from "@/lib/api/db/api.friend"
 import { useChallenges } from "@/components/provider/ChallengeProvider"
 import { Private } from "@/lib/const/const.url"
+import { useRefresh } from "@/lib/hook/use-refresh"
 import { useRemote } from "@/lib/hook/use-remote"
 import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useRef, useState } from "react"
 
-const REFRESH_MS = 60_000
 const TYPING_MS = 250
 const FAILED = "Something went wrong. Please try again."
 
@@ -41,19 +41,7 @@ export function FriendsButton() {
     setError(response?.payload ? null : FAILED)
   }, [])
 
-  useEffect(() => {
-    const refresh = () => {
-      if (document.visibilityState === "visible") void reload()
-    }
-    const id = setInterval(refresh, REFRESH_MS)
-
-    document.addEventListener("visibilitychange", refresh)
-
-    return () => {
-      clearInterval(id)
-      document.removeEventListener("visibilitychange", refresh)
-    }
-  }, [ reload ])
+  useRefresh(reload)
 
   useEffect(() => {
     if (!text) {
