@@ -1,11 +1,13 @@
 "use client"
 
+import { EventIcon } from "@/components/game/event-icon"
+import { EventStage } from "@/components/game/inbox/event-stage"
 import { DropTitle, Glow, inHand, SPRING, Still } from "@/components/game/inbox/drops"
 import { ClaimButton } from "@/components/game/claim-button"
-import type { PackArt } from "@/lib/api/db/api.pack"
+import type { PackPayload } from "@/lib/api/db/api.pack"
 import { useQuiet } from "@/lib/hook/use-quiet"
 import { AnimatePresence, motion, MotionConfig } from "framer-motion"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 
 const FIRST_MS = 350
 /** How many times taller a pack is than wide. */
@@ -53,7 +55,9 @@ function endOf(index: number, total: number, { small, cols }: Stage) {
   }
 }
 
-function placeOf(index: number, step: number, total: number, stage: Stage) {
+function placeOf(index: number, step: number, total: number, stage: Stage, isEvent: boolean) {
+  // An event's packs come down from above, the others spin up from below.
+  if (step < index && isEvent) return { x: 0, y: -window.innerHeight, rotate: index % 2 ? 16 : -16, rotateY: 0, scale: 1.15, opacity: 1 }
   if (step < index) return { x: 0, y: window.innerHeight, rotate: 0, rotateY: -200, scale: 1, opacity: 1 }
   if (step === index) return { x: 0, y: 0, rotate: 0, rotateY: 0, scale: 1, opacity: 1 }
 
@@ -61,22 +65,28 @@ function placeOf(index: number, step: number, total: number, stage: Stage) {
 }
 
 interface PackIntroProps {
-  packs:   PackArt[]
+  packs:   PackPayload[]
   /** Leaves for the packs. */
   onClose: () => void
   /** Leaves early, back to where the intro was opened. isEarly: before the second pack. */
   onSkip:  (isEarly: boolean) => void
 }
 
-/** Shows every new pack, one for each tap, and then all of them together. */
-export function PackIntro({ packs, onClose, onSkip }: PackIntroProps) {
-  const total = packs.length
+/** Shows every new pack, one for each tap, and then all of them together. Those of an event come first, in a part of their own. */
+export function PackIntro({ packs: all, onClose, onSkip }: PackIntroProps) {
   const dialogRef = useRef<HTMLDivElement>(null)
-  const [ stage ] = useState(() => measure(total))
+  const [ parts ] = useState(() => [ all.filter((pack) => pack.event), all.filter((pack) => !pack.event) ].filter((part) => part.length > 0))
+  const [ part, setPart ] = useState(0)
   const [ step, setStep ] = useState(-1)
+  const packs = parts[part]
+  const total = packs.length
+  const waiting = parts[part + 1]?.length ?? 0
+  const stage = useMemo(() => measure(total), [ total ])
   // One pack has nothing to gather afterwards.
   const isDone = step >= total || (total === 1 && step === 0)
   const shown = packs[Math.max(0, Math.min(step, total - 1))]
+  const { event } = shown
+  const isEarly = part === 0 && step <= 0
 
   useQuiet(true)
 
@@ -84,17 +94,24 @@ export function PackIntro({ packs, onClose, onSkip }: PackIntroProps) {
     dialogRef.current?.focus()
     document.body.style.overflow = "hidden"
 
-    const id = setTimeout(() => setStep((now) => Math.max(now, 0)), FIRST_MS)
-
     return () => {
-      clearTimeout(id)
       document.body.style.overflow = ""
     }
   }, [])
 
+  useEffect(() => {
+    const id = setTimeout(() => setStep((now) => Math.max(now, 0)), FIRST_MS)
+
+    return () => clearTimeout(id)
+  }, [ part ])
+
   function next() {
-    if (isDone) onClose()
-    else setStep(step + 1)
+    if (!isDone) setStep(step + 1)
+    else if (waiting === 0) onClose()
+    else {
+      setPart(part + 1)
+      setStep(-1)
+    }
   }
 
   return (
@@ -112,46 +129,76 @@ export function PackIntro({ packs, onClose, onSkip }: PackIntroProps) {
         transition={{ duration: 0.3 }}
         onClick={next}
         onKeyDown={(e) => {
-          if (e.key === "Escape") onSkip(step <= 0)
+          if (e.key === "Escape") onSkip(isEarly)
           else if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) next()
         }}
       >
         <Glow pack={isDone ? packs[0] : shown} />
 
+        <AnimatePresence>
+          {event && (
+            <motion.div animate={{ opacity: 1 }} className={"absolute inset-0"} exit={{ opacity: 0 }} initial={{ opacity: 0 }} key={"event"} transition={{ duration: 0.4 }}>
+              <EventStage burst={step} event={event} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         <motion.div
-          animate={{ opacity: isDone ? 1 : 0, y: isDone ? 0 : -24 }}
+          animate={{ opacity: isDone || event ? 1 : 0, y: isDone || event ? 0 : -24 }}
           className={"absolute inset-x-0 top-[calc(5dvh+var(--safe-top))]"}
-          initial={false}
+          initial={{ opacity: 0, y: -24 }}
+          key={`title-${part}`}
           transition={SPRING}
         >
-          <DropTitle className={"text-4xl"} count={total} />
+          {event && (
+            <span className={"mb-1 flex justify-center"}>
+              <EventIcon event={event} size={56} />
+            </span>
+          )}
+
+          <DropTitle className={"text-4xl"} count={total} isEvent={!!event} />
         </motion.div>
 
-        <div className={"absolute left-1/2 top-[47%] [perspective:1100px]"}>
-          {packs.map((pack, i) => (
-            <motion.div
-              animate={placeOf(i, step, total, stage)}
-              className={"absolute origin-center"}
-              initial={placeOf(i, -1, total, stage)}
-              key={pack.id}
-              style={{ width: stage.big, height: stage.big * TALL, left: -stage.big / 2, top: -stage.big * TALL / 2, zIndex: step === i ? total + 9 : total <= HAND ? inHand(i, total).zIndex : i }}
-              transition={{ type: "spring", stiffness: 150, damping: 20 }}
-            >
-              <Still pack={pack} />
-            </motion.div>
-          ))}
-        </div>
+        <AnimatePresence>
+          <motion.div
+            className={"absolute left-1/2 top-[47%] [perspective:1100px]"}
+            exit={{ opacity: 0, y: "-60dvh" }}
+            key={part}
+            transition={{ duration: 0.3, ease: "easeIn" }}
+          >
+            {packs.map((pack, i) => (
+              <motion.div
+                animate={placeOf(i, step, total, stage, !!event)}
+                className={"absolute origin-center"}
+                initial={placeOf(i, -1, total, stage, !!event)}
+                key={pack.id}
+                style={{ width: stage.big, height: stage.big * TALL, left: -stage.big / 2, top: -stage.big * TALL / 2, zIndex: step === i ? total + 9 : total <= HAND ? inHand(i, total).zIndex : i }}
+                transition={event ? { type: "spring", stiffness: 170, damping: 15 } : { type: "spring", stiffness: 150, damping: 20 }}
+              >
+                <Still pack={pack} />
+              </motion.div>
+            ))}
+          </motion.div>
+        </AnimatePresence>
 
         <div className={"absolute inset-x-0 bottom-0 mx-auto max-w-[480px] px-4 pb-[max(1.75rem,var(--safe-bottom))]"}>
           <AnimatePresence initial={false} mode={"wait"}>
             {isDone
               ? (
-                <motion.div animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} initial={{ opacity: 0, y: 24 }} key={"done"} transition={SPRING}>
-                  <ClaimButton claiming={false} className={"h-13 w-full text-[1.0625rem]/5.5"} onClick={onClose}>{total > 1 ? "See packs" : "See pack"}</ClaimButton>
+                <motion.div animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} initial={{ opacity: 0, y: 24 }} key={`done-${part}`} transition={SPRING}>
+                  <ClaimButton
+                    claiming={false}
+                    className={"h-13 w-full text-[1.0625rem]/5.5"}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      next()
+                    }}
+                  >{waiting > 0 ? `Next: ${waiting} new ${waiting > 1 ? "packs" : "pack"}` : total > 1 ? "See packs" : "See pack"}
+                  </ClaimButton>
                 </motion.div>
               )
               : (
-                <motion.div animate={{ opacity: step < 0 ? 0 : 1 }} className={"flex h-13 items-center gap-4"} exit={{ opacity: 0 }} initial={{ opacity: 0 }} key={"steps"} transition={{ duration: 0.15 }}>
+                <motion.div animate={{ opacity: step < 0 ? 0 : 1 }} className={"flex h-13 items-center gap-4"} exit={{ opacity: 0 }} initial={{ opacity: 0 }} key={`steps-${part}`} transition={{ duration: 0.15 }}>
                   <p aria-live={"polite"} className={"min-w-0 flex-1"}>
                     <span className={"line-clamp-2 text-lg font-semibold leading-tight text-stone-50"}>{shown.name}</span>
                     <span className={"block text-[0.8125rem]/4.5 tabular-nums text-stone-300"}>{`${Math.max(step, 0) + 1} of ${total}`}</span>
@@ -162,7 +209,7 @@ export function PackIntro({ packs, onClose, onSkip }: PackIntroProps) {
                     type={"button"}
                     onClick={(e) => {
                       e.stopPropagation()
-                      onSkip(step <= 0)
+                      onSkip(isEarly)
                     }}
                   >
                     Skip

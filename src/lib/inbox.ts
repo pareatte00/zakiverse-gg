@@ -9,6 +9,8 @@ export function newPacksOf(messages: InboxMessagePayload[]) {
   const opened = messages.filter((message) => message.packs.length > 0)
   const fresh = opened.filter((message) => !message.is_read)
   const packs = (fresh.length > 0 ? fresh : opened.slice(0, 1)).flatMap((message) => message.packs)
+  const unique = [ ...new Map(packs.map((pack) => [ pack.id, pack ])).values() ]
 
-  return { packs: [ ...new Map(packs.map((pack) => [ pack.id, pack ])).values() ], isRead: fresh.length === 0 }
+  // The packs of an event come first.
+  return { packs: unique.sort((a, b) => Number(!!b.event) - Number(!!a.event)), isRead: fresh.length === 0 }
 }

@@ -532,3 +532,26 @@ html[data-covered] .game-shell {
     animation: none;
   }
 }
+
+/* Spotlights over the new packs of an event, from above the screen. */
+.event-beam {
+  position: absolute;
+  top: -6dvh;
+  width: 62dvh;
+  height: 105dvh;
+  margin-left: -31dvh;
+  transform-origin: 50% 0;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--beam) 90%, transparent), color-mix(in srgb, var(--beam) 28%, transparent) 45%, transparent 85%);
+  /* Soft at both sides, unlike a clip path. */
+  mask: conic-gradient(from 180deg at 50% -4%, #000, #000 5deg, transparent 17deg, transparent 343deg, #000 355deg);
+  mix-blend-mode: screen;
+  opacity: 0.6;
+  animation: event-beam 4.5s ease-in-out infinite alternate;
+}
+@keyframes event-beam {
+  from { transform: rotate(var(--from)); }
+  to   { transform: rotate(var(--to)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .event-beam { animation: none; transform: rotate(var(--to)); }
+}

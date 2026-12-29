@@ -11,14 +11,16 @@ export const MAX_SHOWN = 3
 export const SPRING = { type: "spring", stiffness: 210, damping: 22 } as const
 
 /** `more` counts the packs that are not shown. */
-export function DropTitle({ count, more = 0, className }: { count: number, more?: number, className?: string }) {
+export function DropTitle({ count, more = 0, isEvent = false, className }: { count: number, more?: number, isEvent?: boolean, className?: string }) {
+  const kind = isEvent ? "Event" : "New"
+
   return (
     <span className={cn("flex items-center justify-center gap-3 text-2xl", className)}>
       <span
         className={"whitespace-nowrap uppercase leading-none text-amber-300"}
         style={{ fontFamily: "var(--font-zaki)", filter: "drop-shadow(0 2px 3px rgba(0,0,0,0.75))" }}
       >
-        {count > 1 ? "New packs" : "New pack"}
+        {count > 1 ? `${kind} packs` : `${kind} pack`}
       </span>
 
       {more > 0 && <span className={"rounded-full bg-black/45 px-3 py-1 text-[0.9375rem]/5 font-semibold tabular-nums text-stone-50"}>{`+${more} more`}</span>}
