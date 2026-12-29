@@ -4,19 +4,26 @@ import { UnlockBanner } from "@/components/game/profile/unlock-banner"
 import { useBanner } from "@/components/provider/BannerProvider"
 import { useEchoes } from "@/components/provider/EchoProvider"
 import { useUser } from "@/components/provider/UserProvider"
-import { challengeCheck } from "@/lib/api/db/api.challenge"
+import { challengeCheck, type ChallengePayload } from "@/lib/api/db/api.challenge"
 import { useSilly } from "@/lib/hook/use-silly"
 import { SEARCHES } from "@/lib/silly"
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 
 /** Many things change together, and one check sees them all. */
 const CHECK_MS = 1200
-/** More than this at once become a single banner. */
-const MAX_BANNERS = 3
+/** A new player does something for the first time all the time. What comes sooner waits for the next banner, and the number on Profile counts it. */
+const BANNER_EVERY_MS = 10 * 60_000
+const BANNER_KEY = "challenge-banner-at"
+/** These answer something odd the player just did, so they are only funny right away. */
+const AT_ONCE = [ "Secrets", "Search bar" ]
 
 interface ChallengeContextValue {
   /** Rewards that wait. */
   claimable:    number
+  /** Prizes of cards at the top level that wait. */
+  cardPrizes:   number
+  /** Sets that can be solved with the cards the player has. */
+  readySets:    number
   setClaimable: (count: number) => void
   /** Goes up whenever a challenge was done, for lists that show them. */
   revision:     number
@@ -33,19 +40,23 @@ interface ChallengeContextValue {
 }
 
 const nothing = () => {}
-const ChallengeContext = createContext<ChallengeContextValue>({ claimable: 0, setClaimable: nothing, revision: 0, check: nothing, unlock: nothing, countTo: nothing, seeOf: nothing, search: nothing })
+const ChallengeContext = createContext<ChallengeContextValue>({ claimable: 0, cardPrizes: 0, readySets: 0, setClaimable: nothing, revision: 0, check: nothing, unlock: nothing, countTo: nothing, seeOf: nothing, search: nothing })
 
 /** Knows what the player has done, and says so with a banner when nothing else is going on. */
 export function ChallengeProvider({ children }: { children: ReactNode }) {
   const { coin } = useUser()
   const { list: echoes } = useEchoes()
   const [ claimable, setClaimable ] = useState(0)
+  const [ cardPrizes, setCardPrizes ] = useState(0)
+  const [ readySets, setReadySets ] = useState(0)
   const [ revision, setRevision ] = useState(0)
   const showBanner = useBanner()
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const reported = useRef(new Set<string>())
   /** Reported by the page, not yet by the API. */
   const waiting = useRef(new Set<string>())
+  /** Done, but not told yet. */
+  const untold = useRef<ChallengePayload[]>([])
   const counts = useRef<Record<string, number>>({})
   const seen = useRef<Record<string, Set<string>>>({})
   const tickets = echoes?.tickets
@@ -59,13 +70,22 @@ export function ChallengeProvider({ children }: { children: ReactNode }) {
 
     codes.forEach((code) => waiting.current.delete(code))
     setClaimable(payload.claimable)
+    setCardPrizes(payload.card_prizes)
+    setReadySets(payload.ready_sets)
     if (payload.earned.length === 0) return
 
     setRevision((count) => count + 1)
 
-    const news = payload.earned.length > MAX_BANNERS ? [ payload.earned ] : payload.earned.map((item) => [ item ])
+    const tell = (earned: ChallengePayload[]) => earned.length > 0 && showBanner({ id: earned[0].code, render: (done) => <UnlockBanner earned={earned} onDone={done} /> })
+    const isAtOnce = (item: ChallengePayload) => AT_ONCE.includes(item.group)
 
-    news.forEach((earned) => showBanner({ id: earned[0].code, render: (done) => <UnlockBanner earned={earned} onDone={done} /> }))
+    tell(payload.earned.filter(isAtOnce))
+    untold.current.push(...payload.earned.filter((item) => !isAtOnce(item)))
+    if (untold.current.length === 0 || Date.now() - Number(localStorage.getItem(BANNER_KEY)) < BANNER_EVERY_MS) return
+
+    localStorage.setItem(BANNER_KEY, String(Date.now()))
+    tell(untold.current)
+    untold.current = []
   }, [ showBanner ])
   const check = useCallback(() => {
     clearTimeout(timer.current)
@@ -118,7 +138,7 @@ export function ChallengeProvider({ children }: { children: ReactNode }) {
     }
   }, [ check ])
 
-  const value = useMemo(() => ({ claimable, setClaimable, revision, check, unlock, countTo, seeOf, search }), [ claimable, revision, check, unlock, countTo, seeOf, search ])
+  const value = useMemo(() => ({ claimable, cardPrizes, readySets, setClaimable, revision, check, unlock, countTo, seeOf, search }), [ claimable, cardPrizes, readySets, revision, check, unlock, countTo, seeOf, search ])
 
   return <ChallengeContext value={value}>{children}</ChallengeContext>
 }

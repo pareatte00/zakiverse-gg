@@ -68,6 +68,8 @@ export interface ProfilePayload extends PlayerPayload {
   cover:          ArtPayload | null
   /** Up to 3, the same card may be in it more than once. */
   showcase_cards: CollectionCardPayload[]
+  /** The spot of each of those cards, from 0. Spots may stay empty. */
+  showcase_spots: number[]
   /** The 3 rarest. */
   best_cards:     CollectionCardPayload[]
   counts:         Record<"cards" | "challenges" | "pictures" | "covers" | "frames" | "titles", CountPayload>
@@ -84,7 +86,8 @@ export interface ProfilePayload extends PlayerPayload {
 export interface UpdateProfileRequest {
   username?:          string
   bio?:               string
-  showcase_card_ids?: string[]
+  /** null is an empty spot. */
+  showcase_card_ids?: (string | null)[]
   picture?:           string | null
   cover?:             string | null
   frame?:             string | null

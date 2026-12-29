@@ -1,5 +1,6 @@
 "use client"
 
+import { GameLoader } from "@/components/game/game-loader"
 import { InboxSheet, type InboxTab } from "@/components/game/inbox/inbox-sheet"
 import { PackIntro } from "@/components/game/inbox/pack-intro"
 import { PullBanner } from "@/components/game/inbox/pull-banner"
@@ -16,24 +17,28 @@ import { useRefresh } from "@/lib/hook/use-refresh"
 import { echoHit } from "@/lib/echo"
 import { canClaim, isGift, newPacksOf } from "@/lib/inbox"
 import { keepPushAlive } from "@/lib/push"
-import { AnimatePresence } from "framer-motion"
+import { AnimatePresence, motion } from "framer-motion"
 import { usePathname, useRouter } from "next/navigation"
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 
 /** Until here the big pulls were looked at. */
 const SEEN_KEY = "pulls-seen-at"
 /** Until here Eternals had their banner. */
 const TOLD_KEY = "pulls-told-at"
 const MAX_BANNERS = 2
+/** With a slow answer the player gets to see Home anyway. */
+const CURTAIN_MS = 8000
 const TABS: InboxTab[] = [ "mail", "pulls" ]
 
 interface InboxContextValue {
   /** Everything new or waiting. */
   unread: number
   show:   (tab: InboxTab) => void
+  /** Asks for everything again. New packs start their intro before it is done. */
+  reload: () => Promise<void>
 }
 
-const InboxContext = createContext<InboxContextValue>({ unread: 0, show: () => {} })
+const InboxContext = createContext<InboxContextValue>({ unread: 0, show: () => {}, reload: async () => {} })
 
 /** Messages, gifts, new packs and the big pulls of others, with the sheet they are in. */
 export function InboxProvider({ children }: { children: ReactNode }) {
@@ -41,7 +46,7 @@ export function InboxProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname()
   const showBanner = useBanner()
   const { unlock } = useChallenges()
-  const { user, setCoin } = useUser()
+  const { user, loading: isUserLoading, setCoin } = useUser()
   const mayInterrupt = useMayInterrupt()
   const { list: echoes, reload: reloadEchoes, open: openEcho } = useEchoes()
   const [ messages, setMessages ] = useState<InboxMessagePayload[] | null>(null)
@@ -54,16 +59,32 @@ export function InboxProvider({ children }: { children: ReactNode }) {
   const [ failed, setFailed ] = useState(false)
   /** isAuto: it came by itself, not from the inbox. */
   const [ intro, setIntro ] = useState<{ packs: PackPayload[], isAuto: boolean } | null>(null)
+  const [ isChecked, setIsChecked ] = useState(false)
+  /** Home stays black after a start until it is known that no intro comes first. Also on the server, or it would show for a moment. */
+  const [ isCurtain, setIsCurtain ] = useState(true)
   const newest = pulls?.[0]?.created_at
   const packs = useMemo(() => newPacksOf(messages ?? []), [ messages ])
   const unread = (messages?.filter((message) => (message.packs.length === 0 && (!message.is_read || canClaim(message)))).length ?? 0)
     + (packs.isRead ? 0 : 1)
     + (seenAt === null ? 0 : pulls?.filter((pull) => pull.created_at > seenAt).length ?? 0)
-  const reload = useCallback(async () => {
-    const [ inbox, big ] = await Promise.all([ inboxFindAll(), echoFindBigPulls() ]).catch(() => [])
+  /** One answer is enough for everybody who asks at the same time. */
+  const asking = useRef<Promise<void> | null>(null)
+  const reload = useCallback(() => {
+    asking.current ??= (async () => {
+      // Requests leave one after the other, and Home waits for this one.
+      const inbox = inboxFindAll().catch(() => null)
 
-    if (inbox?.response?.payload) setMessages(inbox.response.payload)
-    if (big?.response?.payload) setPulls(big.response.payload)
+      void echoFindBigPulls().then(({ response }) => response?.payload && setPulls(response.payload)).catch(() => null)
+
+      const answer = await inbox
+
+      if (answer?.response?.payload) setMessages(answer.response.payload)
+
+      setIsChecked(true)
+      asking.current = null
+    })()
+
+    return asking.current
   }, [])
   const markPulls = useCallback(() => {
     if (!newest) return
@@ -90,13 +111,29 @@ export function InboxProvider({ children }: { children: ReactNode }) {
   const isNamed = !!user?.is_name_chosen
 
   // New packs show themselves once, the first time a player is on Home after they came.
-  useEffect(() => {
+  // Before the screen is painted, so the packs are never seen first.
+  useLayoutEffect(() => {
     if (packs.isRead || intro || isOpen || !isHome || !isNamed || !mayInterrupt) return
     // Under a sheet it waits for the next look at the inbox
     if (document.querySelector("[role=dialog]")) return
 
     setIntro({ packs: packs.packs, isAuto: true })
   }, [ packs, intro, isOpen, isHome, isNamed, mayInterrupt ])
+
+  // The curtain stays for a new player who still has to choose a name, when an intro comes after it.
+  useLayoutEffect(() => {
+    if (isCurtain && (!isHome || isOpen || intro || (isChecked && !isUserLoading && (packs.isRead || !user)))) setIsCurtain(false)
+  }, [ isCurtain, isHome, isOpen, intro, isChecked, isUserLoading, packs, user ])
+
+  useEffect(() => {
+    if (!isCurtain || (user && !isNamed)) return
+
+    const id = setInterval(() => {
+      if (document.visibilityState === "visible") setIsCurtain(false)
+    }, CURTAIN_MS)
+
+    return () => clearInterval(id)
+  }, [ isCurtain, isNamed, user ])
 
   function change(next: boolean) {
     setIsOpen(next)
@@ -213,7 +250,7 @@ export function InboxProvider({ children }: { children: ReactNode }) {
     else document.querySelector("section[aria-label=Packs]")?.scrollIntoView({ behavior: "smooth", block: "center" })
   }
 
-  const value = useMemo(() => ({ unread, show }), [ unread, show ])
+  const value = useMemo(() => ({ unread, show, reload }), [ unread, show, reload ])
 
   return (
     <InboxContext value={value}>
@@ -240,8 +277,17 @@ export function InboxProvider({ children }: { children: ReactNode }) {
       />
 
       <AnimatePresence>
+        {isCurtain && isHome && !intro && (
+          <motion.div className={"fixed inset-0 z-[80] flex items-center justify-center bg-stone-950"} exit={{ opacity: 0 }} initial={false} key={"curtain"} transition={{ duration: 0.25 }}>
+            <GameLoader className={"animate-in fade-in-0 fill-mode-both delay-300 duration-300"} size={48} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
         {intro && (
           <PackIntro
+            isInstant={intro.isAuto}
             packs={intro.packs}
             onClose={endIntro}
             onSkip={(isEarly) => {

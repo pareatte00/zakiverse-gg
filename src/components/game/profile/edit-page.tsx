@@ -38,6 +38,12 @@ const TABS: { value: EditTab, label: string, icon: string }[] = [
 ]
 const SORTS = [ { value: "rarity", label: "Rarest" }, { value: "name", label: "A to Z" } ] as const
 const SHOWS = [ { value: "all", label: "All" }, { value: "owned", label: "Owned" }, { value: "missing", label: "Not owned" } ] as const
+const FROM = { cards: "Cards", challenges: "Challenges", sets: "Card sets" } as const
+
+type Source = keyof typeof FROM
+const SOURCES: Record<EditTab, Source[]> = { cards: [], picture: [ "cards", "challenges", "sets" ], cover: [ "cards", "challenges", "sets" ], frame: [ "challenges", "sets" ], title: [ "challenges", "sets" ], bio: [] }
+/** The groups of what is not owned, the most interesting first. */
+const MISSING: Array<{ source: Source, label: string }> = [ { source: "sets", label: "From card sets" }, { source: "challenges", label: "From challenges" }, { source: "cards", label: "From packs" } ]
 const PICTURES = "grid grid-cols-3 gap-x-2 gap-y-5 pt-1"
 const COVERS = "grid grid-cols-2 gap-x-2.5 gap-y-4"
 const FRAMES = "grid grid-cols-2 gap-2.5"
@@ -57,7 +63,11 @@ const Name = ({ locked, className, children }: { locked: boolean, className?: st
 const LOCKED = "opacity-65 grayscale-60"
 
 /** Something to choose from. from is the challenge that gives it, null for cards and packs. */
-interface Choice extends ArtPayload { name: string, isOwned: boolean, from: string | null }
+interface Choice extends ArtPayload { name: string, isOwned: boolean, from: string | null, source: Source }
+
+/** What a set of cards gives stays a secret until it is solved. */
+const isSecret = ({ source, isOwned }: Choice) => source === "sets" && !isOwned
+const Mystery = ({ className }: { className: string }) => <span aria-hidden className={cn("flex items-center justify-center border-2 border-dashed border-violet-300/60 bg-violet-400/15 text-3xl font-bold text-violet-200", className)}>?</span>
 
 /** The same change, with how it looks before the API has answered. */
 export type OnEdit = (change: UpdateProfileRequest, look?: Partial<ProfilePayload>) => Promise<string | null>
@@ -73,6 +83,8 @@ interface EditPageProps {
   onSearch:    (text: string) => void
   /** Opens the challenge that gives something. */
   onChallenge: (challenge: string) => void
+  /** Goes to choosing the cards of a set. The tab is the one to come back to. */
+  onSolve:     (set: string, tab: EditTab) => void
   /** True while a challenge is open on top. The page stays, so nothing chosen gets lost. */
   isHidden:    boolean
   /** Somebody else's can be looked at, not changed. */
@@ -85,7 +97,7 @@ const NO_PACKS: CollectionPayload["packs"] = []
 const NO_CHALLENGES: ChallengePayload[] = []
 
 /** Works like the Collection page: what to change on the left, search on top, and everything to choose from below. */
-export function EditPage({ profile, collection, challenges = NO_CHALLENGES, failed, onChange, onBack, onSearch, onChallenge, isHidden, isMine, startTab }: EditPageProps) {
+export function EditPage({ profile, collection, challenges = NO_CHALLENGES, failed, onChange, onBack, onSearch, onChallenge, onSolve, isHidden, isMine, startTab }: EditPageProps) {
   const [ tab, setTab ] = useState<EditTab>(startTab)
   const [ search, setSearch ] = useState("")
   const [ sort, setSort ] = useState<"rarity" | "name">("rarity")
@@ -93,6 +105,9 @@ export function EditPage({ profile, collection, challenges = NO_CHALLENGES, fail
   const [ anime, setAnime ] = useState<string | null>(null)
   const animeOf = useSetAnime()
   const [ show, setShow ] = useState<"all" | "owned" | "missing">("all")
+  const [ source, setSource ] = useState<"all" | Source>("all")
+  const sources = SOURCES[tab]
+  const only = source !== "all" && sources.includes(source) ? source : "all"
   const { cards: allCards = NO_CARDS, packs: allPacks = NO_PACKS } = collection ?? {}
   const isLoading = !failed && (!collection || challenges === NO_CHALLENGES)
   const cards = useMemo(() => allCards
@@ -103,33 +118,39 @@ export function EditPage({ profile, collection, challenges = NO_CHALLENGES, fail
   const isOfAnime = (code: string) => !anime || animeOf.get(code) === anime
   const owned = cards.filter((card) => card.level !== null)
   // Kept apart from the profile until Save.
-  const [ spots, setSpots ] = useState<Spots>(() => Array.from({ length: SHOWCASE_SIZE }, (_, i) => profile.showcase_card_ids[i] ?? null))
-  const [ spot, setSpot ] = useState(() => profile.showcase_card_ids.length % SHOWCASE_SIZE)
+  const savedSpots: Spots = Array.from({ length: SHOWCASE_SIZE }, (_, i) => profile.showcase_cards[profile.showcase_spots.indexOf(i)]?.id ?? null)
+  const [ spots, setSpots ] = useState(savedSpots)
+  const [ spot, setSpot ] = useState(() => Math.max(savedSpots.indexOf(null), 0))
   const [ isLeaving, setIsLeaving ] = useState(false)
   const [ isSaving, setIsSaving ] = useState(false)
   const [ error, setError ] = useState<string | null>(null)
-  const chosen = spots.filter((id) => id !== null)
-  const isChanged = chosen.join() !== profile.showcase_card_ids.join()
+  const isChanged = spots.join() !== savedSpots.join()
   const label = TABS.find((item) => item.value === tab)?.label ?? ""
   const isCardTab = tab === "cards" || tab === "picture" || tab === "cover"
-  const earned = useMemo(() => new Set(challenges.filter((item) => item.is_earned).map((item) => item.code)), [ challenges ])
   // Something that was tapped but not put on.
   const [ peek, setPeek ] = useState<string | null>(null)
   const worn = { cards: null, picture: profile.picture?.code, cover: profile.cover?.code, frame: profile.frame, title: profile.title?.code, bio: null }[tab] ?? null
-  /** Our own art of one kind, as far as its challenge is in the game. What a set of cards gives stays a secret until it is solved. */
+  /** Our own art of one kind, as far as its challenge is in the game. A secret one goes by the name of its set. */
   const ownArt = (kind: CosmeticKind): Choice[] => COSMETICS
-    .filter((item) => item.kind === kind && challenges.some((challenge) => challenge.code === item.from && (challenge.is_earned || !isCombine(challenge))) && isOfAnime(item.from) && has(item.name, search))
-    .map((item) => ({ code: item.code, image: null, name: item.name, from: item.from, isOwned: earned.has(item.from) }))
+    .flatMap((item) => {
+      const by = item.kind === kind && isOfAnime(item.from) && challenges.find((challenge) => challenge.code === item.from)
+
+      if (!by) return []
+
+      const name = isCombine(by) && !by.is_earned ? by.label : item.name
+
+      return has(name, search) ? [ { code: item.code, image: null, name, from: item.from, isOwned: by.is_earned, source: isCombine(by) ? "sets" as const : "challenges" as const } ] : []
+    })
 
   function choices(): Choice[] {
     if (tab === "title") {
       return challenges.filter((item) => !isFrame(item) && isOfAnime(item.code) && has(item.label, search))
-        .map((item) => ({ code: item.code, image: item.icon, name: item.label, from: item.code, isOwned: item.is_earned }))
+        .map((item) => ({ code: item.code, image: item.icon, name: item.label, from: item.code, isOwned: item.is_earned, source: isCombine(item) ? "sets" as const : "challenges" as const }))
     }
 
     if (tab === "frame") {
       const plain = challenges.filter((item) => isFrame(item) && isOfAnime(item.code) && has(frameName(item.code), search))
-        .map((item) => ({ code: item.code, image: null, name: frameName(item.code), from: item.code, isOwned: item.is_earned }))
+        .map((item) => ({ code: item.code, image: null, name: frameName(item.code), from: item.code, isOwned: item.is_earned, source: "challenges" as const }))
 
       return [ ...plain, ...ownArt("frame") ]
     }
@@ -139,18 +160,19 @@ export function EditPage({ profile, collection, challenges = NO_CHALLENGES, fail
 
     return [
       ...event === null ? ownArt(tab) : [],
-      ...packs.map((pack) => ({ code: `pack:${pack.id}`, image: pack.image, name: pack.name, from: null, isOwned: pack.owned_cards > 0 })),
-      ...cards.map((card) => ({ code: `card:${card.id}`, image: card.image, name: card.name, from: null, isOwned: card.level !== null })),
+      ...packs.map((pack) => ({ code: `pack:${pack.id}`, image: pack.image, name: pack.name, from: null, isOwned: pack.owned_cards > 0, source: "cards" as const })),
+      ...cards.map((card) => ({ code: `card:${card.id}`, image: card.image, name: card.name, from: null, isOwned: card.level !== null, source: "cards" as const })),
     ]
   }
 
-  const all = choices()
-  const { room, more } = useSteps(tab === "cards" ? owned.length : all.length, [ tab, search, sort, event, anime, show ].join())
+  const all = choices().filter((item) => only === "all" || item.source === only)
+  const { room, more } = useSteps(tab === "cards" ? owned.length : all.length, [ tab, search, sort, event, anime, show, only ].join())
   // Where the one that is worn or was tapped comes from.
   const look = peek ?? worn
   const from = look && (cosmeticOf(look)?.from ?? (tab === "frame" || tab === "title" ? look : null))
   const challenge = from ? challenges.find((item) => item.code === from && isFrame(item) === (tab === "frame" && from === look)) : undefined
-  const lookName = look && (tab === "frame" ? frameName(look) : cosmeticOf(look)?.name ?? challenge?.label)
+  const isLookSecret = !!challenge && isCombine(challenge) && !challenge.is_earned
+  const lookName = look && (isLookSecret && tab !== "title" ? `Mystery ${tab}` : tab === "frame" ? frameName(look) : cosmeticOf(look)?.name ?? challenge?.label)
   const [ kind, id ] = look?.split(":") ?? []
   const lookCard = kind === "card" ? allCards.find((card) => card.id === id) : undefined
   const fromPack = kind === "pack" ? allPacks.find((pack) => pack.id === id) : lookCard && allPacks.find((pack) => pack.card_ids.includes(lookCard.id))
@@ -162,9 +184,10 @@ export function EditPage({ profile, collection, challenges = NO_CHALLENGES, fail
   }, [ tab ])
 
   /** Puts it on. What is not owned opens its challenge or says which pack it is in, like everything of somebody else. */
-  function pick({ code, image, name, from: lockedBy, isOwned }: Choice) {
+  function pick({ code, image, name, from: lockedBy, isOwned, source: by }: Choice) {
     if (isMine && !isOwned && lockedBy) {
-      onChallenge(lockedBy)
+      if (by === "sets") onSolve(lockedBy, tab)
+      else onChallenge(lockedBy)
 
       return
     }
@@ -186,11 +209,11 @@ export function EditPage({ profile, collection, challenges = NO_CHALLENGES, fail
   }
 
   // How to get something is only told on the Challenges page, so a locked one leads there.
-  const labelOf = ({ name, isOwned }: Choice) => isOwned ? name : `${name}, not owned, see where to get it`
+  const labelOf = (item: Choice) => item.isOwned ? item.name : isSecret(item) && tab !== "title" ? `${item.name}, a mystery ${tab} until you solve this card set` : `${item.name}, not owned, see where to get it`
   const pictureTile = (item: Choice) => (
     <button aria-label={labelOf(item)} aria-pressed={worn === item.code} className={"flex flex-col items-center gap-2.5 text-center transition-[scale] active:scale-95"} key={item.code} type={"button"} onClick={() => pick(item)}>
-      <span className={cn("block w-full max-w-18", !item.isOwned && LOCKED)}>
-        <Picture lazy className={cn("aspect-square w-full outline-3 outline-offset-2", worn === item.code ? "outline-amber-300" : "outline-transparent")} picture={item} />
+      <span className={cn("block w-full max-w-18", !item.isOwned && !isSecret(item) && LOCKED)}>
+        {isSecret(item) ? <Mystery className={"aspect-square w-full rounded-full"} /> : <Picture lazy className={cn("aspect-square w-full outline-3 outline-offset-2", worn === item.code ? "outline-amber-300" : "outline-transparent")} picture={item} />}
       </span>
 
       <Name className={"-mx-1 w-[calc(100%+0.5rem)]"} locked={!item.isOwned}>{item.name}</Name>
@@ -198,8 +221,8 @@ export function EditPage({ profile, collection, challenges = NO_CHALLENGES, fail
   )
   const coverTile = (item: Choice) => (
     <button aria-label={labelOf(item)} aria-pressed={worn === item.code} className={"flex flex-col gap-1.5 text-center transition-[scale] active:scale-95"} key={item.code} type={"button"} onClick={() => pick(item)}>
-      <span className={cn("relative block h-28 w-full overflow-hidden rounded-2xl", !item.isOwned && LOCKED)}>
-        <Cover cover={item} />
+      <span className={cn("relative block h-28 w-full overflow-hidden rounded-2xl", !item.isOwned && !isSecret(item) && LOCKED)}>
+        {isSecret(item) ? <Mystery className={"h-full w-full rounded-2xl"} /> : <Cover cover={item} />}
         <Ring className={"rounded-2xl"} on={worn === item.code} />
       </span>
 
@@ -208,8 +231,8 @@ export function EditPage({ profile, collection, challenges = NO_CHALLENGES, fail
   )
   const frameTile = (item: Choice) => (
     <button aria-label={labelOf(item)} aria-pressed={worn === item.code} className={cn("flex flex-col items-center gap-3 rounded-3xl border bg-white/6 px-2 py-4 text-center transition-[scale] active:scale-95", worn === item.code ? "border-amber-300" : "border-transparent")} key={item.code} type={"button"} onClick={() => pick(item)}>
-      <span className={cn("block", !item.isOwned && LOCKED)}>
-        <Avatar player={{ ...profile, frame: item.code }} size={76} />
+      <span className={cn("block", !item.isOwned && !isSecret(item) && LOCKED)}>
+        {isSecret(item) ? <Mystery className={"h-19 w-19 rounded-full"} /> : <Avatar player={{ ...profile, frame: item.code }} size={76} />}
       </span>
 
       <Name className={"text-[0.9375rem]/5 font-semibold text-stone-50"} locked={!item.isOwned}>{item.name}</Name>
@@ -223,11 +246,11 @@ export function EditPage({ profile, collection, challenges = NO_CHALLENGES, fail
     </button>
   )
 
-  /** What the player has, then what is left to get, as far as the filter shows them. */
+  /** What the player has, then what is left to get by where it comes from, as far as the filter shows them. */
   function groups(className: string, tile: (item: Choice) => ReactNode) {
     const mine = all.filter((item) => item.isOwned)
-    const missing = all.filter((item) => !item.isOwned)
-    const shown = [ { label: "Owned", items: show === "missing" ? [] : mine }, { label: "Not owned", items: show === "owned" ? [] : missing } ].filter(({ items }) => items.length > 0)
+    const missing = MISSING.map(({ source: by, label: name }) => ({ label: name, items: show === "owned" ? [] : all.filter((item) => !item.isOwned && item.source === by) }))
+    const shown = [ { label: "Owned", items: show === "missing" ? [] : mine }, ...missing ].filter(({ items }) => items.length > 0)
     let left = room
 
     if (shown.length === 0) return <Empty>{anime && !search ? "Nothing from this anime yet." : "Nothing found."}</Empty>
@@ -273,7 +296,7 @@ export function EditPage({ profile, collection, challenges = NO_CHALLENGES, fail
   async function save() {
     setIsSaving(true)
 
-    const problem = await onChange({ showcase_card_ids: chosen })
+    const problem = await onChange({ showcase_card_ids: spots })
 
     setIsSaving(false)
     setError(problem)
@@ -332,8 +355,9 @@ export function EditPage({ profile, collection, challenges = NO_CHALLENGES, fail
               }}
             />
 
-            <CollectionSortMenu anime={{ options: animes, value: anime, onChange: setAnime }} changed={(isCardTab && sort !== "rarity") || (tab !== "cards" && show !== "all")} event={isCardTab ? event : null} onEventChange={isCardTab ? setEvent : undefined}>
+            <CollectionSortMenu anime={{ options: animes, value: anime, onChange: setAnime }} changed={(isCardTab && sort !== "rarity") || (tab !== "cards" && (show !== "all" || only !== "all"))} event={isCardTab ? event : null} onEventChange={isCardTab ? setEvent : undefined}>
               {tab !== "cards" && <OptionGroup label={"Show"} options={[ ...SHOWS ]} value={show} onChange={setShow} />}
+              {sources.length > 0 && <OptionGroup label={"From"} options={[ { value: "all", label: "All" }, ...sources.map((value) => ({ value, label: FROM[value] })) ]} value={only} onChange={setSource} />}
               {isCardTab && <OptionGroup label={"Sort by"} options={[ ...SORTS ]} value={sort} onChange={setSort} />}
             </CollectionSortMenu>
           </div>

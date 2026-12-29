@@ -314,6 +314,11 @@ summary {
   }
 }
 
+/* Small decorations that wait until the page stands still, see use-scroll-rest.ts */
+[data-scrolling] .scroll-rest {
+  display: none;
+}
+
 /* The player app scrolls like a phone app. A visible scrollbar comes and goes with the page
    length, and each time it pushed the centred app sideways. */
 html:has(.game-shell),
@@ -412,18 +417,17 @@ html[data-covered] .game-shell {
 .card-level-strike {
   opacity: 0;
   mask-image: radial-gradient(circle at 24cqw 27cqw, transparent var(--strike-tail), #000 calc(var(--strike-tail) + 30cqw), #000 calc(var(--strike-tip) - 10cqw), transparent var(--strike-tip));
-  animation: card-level-strike 18s linear infinite;
+  animation: card-level-strike 0.936s linear both;
 }
-/* Shares of the 18 seconds: 0.5% is 90ms */
 @keyframes card-level-strike {
   0% { --strike-tail: -30cqw; --strike-tip: 10cqw; opacity: 1; }
-  0.7% { --strike-tip: 170cqw; opacity: 1; }
-  0.95% { opacity: 0.45; }
-  1.2% { opacity: 1; }
-  1.7% { opacity: 0.6; }
-  1.95% { --strike-tail: -30cqw; opacity: 1; }
-  4.6% { --strike-tail: 130cqw; opacity: 0.55; }
-  5.2%, 100% { --strike-tail: 150cqw; --strike-tip: 170cqw; opacity: 0; }
+  13.5% { --strike-tip: 170cqw; opacity: 1; }
+  18.3% { opacity: 0.45; }
+  23.1% { opacity: 1; }
+  32.7% { opacity: 0.6; }
+  37.5% { --strike-tail: -30cqw; opacity: 1; }
+  88.5% { --strike-tail: 130cqw; opacity: 0.55; }
+  100% { --strike-tail: 150cqw; --strike-tip: 170cqw; opacity: 0; }
 }
 .card-level-still * {
   animation: none;

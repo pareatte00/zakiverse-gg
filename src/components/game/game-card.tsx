@@ -110,8 +110,8 @@ const CARD_KEYFRAMES = `
   100% { left: 150%; }
 }
 @keyframes gc-sparkle {
-  0%, 100% { margin-top: 0px; opacity: 0.9; }
-  50%      { margin-top: -14px; opacity: 0.2; }
+  0%, 100% { transform: none; opacity: 0.9; }
+  50%      { transform: translateY(-14px); opacity: 0.2; }
 }
 @keyframes gc-rainbow {
   0%   { filter: hue-rotate(0deg); }
@@ -180,6 +180,15 @@ function SlidingText({ children, className, containerClassName, hovered, style }
 }
 
 const STARE_MS = 60_000
+/** A card is this much wider than high, and its picture is drawn this much bigger than fits. */
+const CARD_SHAPE = 2 / 3
+const PICTURE_SCALE = 1.1
+/** Whether a picture leaves no edge of the card free, so nothing behind it can be seen. */
+const fillsCard = ({ naturalWidth, naturalHeight }: HTMLImageElement) => {
+  const shape = naturalWidth / naturalHeight / CARD_SHAPE
+
+  return Math.min(shape, 1 / shape) * PICTURE_SCALE >= 1
+}
 
 interface GameCardProps {
   actions?:         React.ReactNode
@@ -223,6 +232,8 @@ export function GameCard({ name, anime, aside, image, level, isLevelFresh, isLev
   const shimmerRef = useRef<HTMLDivElement>(null)
   const [ expanded, setExpanded ] = useState(false)
   const [ hovered, setHovered ] = useState(false)
+  /** The picture hides the blurred one behind it. Blurring that one anyway made scrolling slow. */
+  const [ isFilled, setIsFilled ] = useState(false)
   const { unlock } = useChallenges()
   const grayed = missing && !expanded
   const isStatic = alwaysStatic || grayed
@@ -312,6 +323,7 @@ export function GameCard({ name, anime, aside, image, level, isLevelFresh, isLev
       const hue = ((x / rect.width) + (y / rect.height)) * 180
       shimmerRef.current.style.filter = `hue-rotate(${hue}deg)`
       shimmerRef.current.style.opacity = "1"
+      shimmerRef.current.style.visibility = "visible"
     }
   }
 
@@ -326,7 +338,7 @@ export function GameCard({ name, anime, aside, image, level, isLevelFresh, isLev
 
     if (bgRef.current) {
       bgRef.current.style.transform = "scale(1.15) translate(0px, 0px)"
-      bgRef.current.style.transition = "transform 0.3s ease-out"
+      bgRef.current.style.transition = "transform 0.3s ease-out, visibility 0.3s"
     }
 
     if (fgRef.current) {
@@ -336,7 +348,8 @@ export function GameCard({ name, anime, aside, image, level, isLevelFresh, isLev
 
     if (shimmerRef.current) {
       shimmerRef.current.style.opacity = "0"
-      shimmerRef.current.style.transition = "opacity 0.3s ease-out"
+      shimmerRef.current.style.visibility = "hidden"
+      shimmerRef.current.style.transition = "opacity 0.3s ease-out, visibility 0.3s"
     }
   }
 
@@ -356,7 +369,8 @@ export function GameCard({ name, anime, aside, image, level, isLevelFresh, isLev
 
   return (
     <>
-      <style>{CARD_KEYFRAMES}</style>
+      {/* With a name it is on the page once, not once for every card */}
+      <style href={"game-card"} precedence={"default"}>{CARD_KEYFRAMES}</style>
       {/* Grid placeholder when expanded */}
       {expanded && <div className={cn("aspect-[2/3] w-full", className)} />}
 
@@ -404,7 +418,7 @@ export function GameCard({ name, anime, aside, image, level, isLevelFresh, isLev
                 className={"absolute inset-0 rounded-[8cqw] corner-round"}
                 style={{
                   boxShadow: config.pulseGlow,
-                  animation: "gc-glow-pulse 2s ease-in-out infinite",
+                  animation: inView ? "gc-glow-pulse 2s ease-in-out infinite" : undefined,
                 }}
               />
             )}
@@ -419,7 +433,7 @@ export function GameCard({ name, anime, aside, image, level, isLevelFresh, isLev
                 style={{
                   clipPath:   OUTER_CORNERS,
                   background: config.rainbowBorder,
-                  animation:  rarity === "prismatic" ? "gc-rainbow 4s linear infinite" : undefined,
+                  animation:  rarity === "prismatic" && inView ? "gc-rainbow 4s linear infinite" : undefined,
                 }}
               />
             )}
@@ -443,6 +457,7 @@ export function GameCard({ name, anime, aside, image, level, isLevelFresh, isLev
                           src={backgroundImage}
                           style={{
                             transform:  "scale(1.15)",
+                            visibility: isFilled && !hovered && !expanded ? "hidden" : undefined,
                             transition: "transform 0.1s ease",
                             // The same picture twice needs the back one out of focus.
                             filter:     backgroundImage === image ? "blur(6px) brightness(0.55)" : undefined,
@@ -455,7 +470,8 @@ export function GameCard({ name, anime, aside, image, level, isLevelFresh, isLev
                           draggable={false}
                           ref={fgRef}
                           src={image}
-                          style={{ transform: "scale(1.1)", transition: "transform 0.1s ease" }}
+                          style={{ transform: `scale(${PICTURE_SCALE})`, transition: "transform 0.1s ease" }}
+                          onLoad={(e) => setIsFilled(fillsCard(e.currentTarget))}
                         />
                       </>
                     )
@@ -510,6 +526,7 @@ export function GameCard({ name, anime, aside, image, level, isLevelFresh, isLev
                     style={{
                       fontSize: "8cqw",
                       ...config.nameStyle,
+                      ...(!inView && { animation: undefined }),
                     }}
                   >
                     {name}
@@ -554,15 +571,16 @@ export function GameCard({ name, anime, aside, image, level, isLevelFresh, isLev
                       background:   HOLO_BG,
                       mixBlendMode: "color-dodge",
                       opacity:      0,
+                      visibility:   "hidden",
                       transition:   "opacity 0.2s ease, filter 0.15s ease",
                     }}
                   />
                 )}
 
                 {/* Sparkle particles */}
-                {config.sparkles && SPARKLES.map((s, i) => !(event && i === CORNER_SPARKLE) && (
+                {config.sparkles && inView && SPARKLES.map((s, i) => !(event && i === CORNER_SPARKLE) && (
                   <span
-                    className={"pointer-events-none absolute rounded-full"}
+                    className={"scroll-rest pointer-events-none absolute rounded-full"}
                     key={i}
                     style={{
                       top:             s.top,

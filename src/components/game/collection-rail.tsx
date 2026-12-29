@@ -2,6 +2,8 @@
 
 import type { Rarity } from "@/components/game/game-card"
 import { PopIcon, THUMB_SLIDE } from "@/components/game/pop-icon"
+import { RedCount } from "@/components/game/red-count"
+import { useChallenges } from "@/components/provider/ChallengeProvider"
 import { RARITIES, RARITY_COLORS } from "@/lib/const/const.rarity"
 import { cn } from "@/lib/utils"
 import { motion, MotionConfig } from "framer-motion"
@@ -27,16 +29,18 @@ interface RailButtonProps {
   icon:       string
   label:      string
   thumb?:     string
+  /** Things that wait there. */
+  count?:     number
   className?: string
   onClick:    () => void
 }
 
-export function RailButton({ active, group, icon, label, thumb, className, onClick }: RailButtonProps) {
+export function RailButton({ active, group, icon, label, thumb, count = 0, className, onClick }: RailButtonProps) {
   const [ hops, setHops ] = useState(0)
 
   return (
     <button
-      aria-label={label}
+      aria-label={count > 0 ? `${label}, ${count} waiting` : label}
       aria-pressed={active}
       className={cn(
         "relative flex h-12.5 w-11 items-center justify-center rounded-full transition-opacity duration-200",
@@ -60,6 +64,7 @@ export function RailButton({ active, group, icon, label, thumb, className, onCli
       )}
 
       <PopIcon className={"h-7.5 w-7.5"} play={hops} src={icon} />
+      <RedCount className={"right-0 top-1.5"} count={count} />
     </button>
   )
 }
@@ -80,6 +85,8 @@ interface CollectionRailProps {
 
 /** Floating glass bar on the left of the collection: what to list, and which rarity or kind of pack. */
 export function CollectionRail({ tab, onTabChange, rarity, onRarityChange, packType, onPackTypeChange, onCombine }: CollectionRailProps) {
+  const { readySets } = useChallenges()
+
   return (
     <MotionConfig reducedMotion={"user"}>
       {/* layoutRoot: the thumb is measured inside this bar, so page scroll cannot throw it off */}
@@ -139,7 +146,7 @@ export function CollectionRail({ tab, onTabChange, rarity, onRarityChange, packT
         {/* On its own, because it goes somewhere and filters nothing */}
         {onCombine && (
           <div className={"glass-island pointer-events-auto mt-2 flex w-13 flex-col items-center py-[3px]"}>
-            <RailButton group={"combine"} icon={"/nav/combine.svg"} label={"Combine cards"} onClick={onCombine} />
+            <RailButton count={readySets} group={"combine"} icon={"/nav/combine.svg"} label={"Combine cards"} onClick={onCombine} />
           </div>
         )}
       </motion.div>

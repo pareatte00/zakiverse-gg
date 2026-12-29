@@ -3,7 +3,9 @@
 import { FriendRow } from "@/components/game/friend-row"
 import { GameIcon } from "@/components/game/game-icon"
 import { GlassSearch } from "@/components/game/glass-search"
+import { GameLoader } from "@/components/game/game-loader"
 import { GlassTabs } from "@/components/game/glass-tabs"
+import { LoadMore } from "@/components/game/load-more"
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer"
 import { friendAdd, friendFindAll, type FriendPayload, friendRemove, friendSearch } from "@/lib/api/db/api.friend"
 import { useChallenges } from "@/components/provider/ChallengeProvider"
@@ -16,45 +18,59 @@ import { useCallback, useEffect, useRef, useState } from "react"
 const TYPING_MS = 250
 const FAILED = "Something went wrong. Please try again."
 
+type View = "friends" | "requests" | "all"
+
+/** Players from the API, as many pages as were loaded. */
+interface Found { players: FriendPayload[], page: number, pages: number, total: number }
+
 /** The button in the header and its sheet with friends, requests and every other player by name. */
 export function FriendsButton() {
   const router = useRouter()
   const { check, countTo, search: onSearch, seeOf } = useChallenges()
   const { data: players, reload } = useRemote("friends", friendFindAll)
-  const [ found, setFound ] = useState<FriendPayload[] | null>(null)
+  const [ found, setFound ] = useState<Found | null>(null)
   const [ search, setSearch ] = useState("")
   const [ isOpen, setIsOpen ] = useState(false)
-  const [ asking, setAsking ] = useState(false)
+  const [ view, setView ] = useState<View>("friends")
   const [ busy, setBusy ] = useState<string | null>(null)
   const [ error, setError ] = useState<string | null>(null)
   const lastSearch = useRef(0)
   const text = search.trim()
+  const isListing = isOpen && (view === "all" || !!text)
   const asked = players?.filter((player) => player.status === "asked") ?? []
-  const find = useCallback(async (name: string) => {
+  const find = useCallback(async (name: string, page: number) => {
     const id = ++lastSearch.current
-    const { response } = await friendSearch(name)
+    const { response } = await friendSearch(name, page)
 
     // Only the newest answer counts, whichever comes back last.
-    if (id !== lastSearch.current) return
+    if (id !== lastSearch.current) return true
 
-    setFound(response?.payload ?? [])
-    setError(response?.payload ? null : FAILED)
+    const { payload, meta } = response ?? {}
+
+    if (page > 1 && !payload) return false
+
+    setError(payload ? null : FAILED)
+    setFound((now) => {
+      const before = page > 1 && now ? now.players : []
+      const known = new Set(before.map((player) => player.id))
+
+      return { players: [ ...before, ...(payload ?? []).filter((player) => !known.has(player.id)) ], page, pages: meta?.total_pages ?? 1, total: meta?.total_items ?? 0 }
+    })
+
+    return true
   }, [])
 
   useRefresh(reload)
 
   useEffect(() => {
-    if (!text) {
-      lastSearch.current++
-      setFound(null)
+    lastSearch.current++
+    if (!text) setFound(null)
+    if (!isListing) return
 
-      return
-    }
-
-    const id = setTimeout(() => void find(text), TYPING_MS)
+    const id = setTimeout(() => void find(text, 1), text ? TYPING_MS : 0)
 
     return () => clearTimeout(id)
-  }, [ text, find ])
+  }, [ text, isListing, find ])
 
   async function change(call: typeof friendAdd, id: string) {
     setBusy(id)
@@ -64,7 +80,7 @@ export function FriendsButton() {
 
     if (status >= 400) setError(response?.error?.message ?? FAILED)
 
-    await Promise.all([ reload(), text && find(text) ])
+    await reload()
     setBusy(null)
     check()
   }
@@ -77,7 +93,11 @@ export function FriendsButton() {
   }
 
   const sent = players?.filter((player) => player.status === "sent") ?? []
-  const list = text ? found : players && (asking ? [ ...asked, ...sent ] : players.filter((player) => player.status === "friend"))
+  // The friends list is the newest, so adding somebody shows without loading the pages again.
+  const statuses = new Map(players?.map((player) => [ player.id, player.status ]))
+  const everyone = found?.players.map((player) => players ? { ...player, status: statuses.get(player.id) ?? "none" } : player)
+  const list = isListing ? everyone : players && (view === "requests" ? [ ...asked, ...sent ] : players.filter((player) => player.status === "friend"))
+  const empty = text ? "No player with that name." : view === "all" ? "Nobody else is here yet." : view === "requests" ? "No requests right now." : "No friends yet. Look in All players."
 
   return (
     <Drawer
@@ -89,7 +109,7 @@ export function FriendsButton() {
         countTo("boomerang", 10)
         setSearch("")
         setError(null)
-        setAsking(asked.length > 0)
+        setView(asked.length > 0 ? "requests" : "friends")
         void reload()
       }}
     >
@@ -118,21 +138,34 @@ export function FriendsButton() {
         {!text && (
           <div className={"mt-3"}>
             <GlassTabs
-              tabs={[ { value: "friends", label: "Friends" }, { value: "requests", label: "Requests", count: asked.length, isAlert: true } ]}
-              value={asking ? "requests" : "friends"}
-              onChange={(value) => setAsking(value === "requests")}
+              tabs={[ { value: "friends", label: "Friends" }, { value: "requests", label: "Requests", count: asked.length, isAlert: true }, { value: "all", label: "All players" } ]}
+              value={view}
+              onChange={setView}
             />
           </div>
         )}
 
+        {isListing && !text && !!found?.total && <p className={"mt-3 text-[0.8125rem]/4.5 text-stone-300"}>{`${found.total + 1} players in the game, with you`}</p>}
         {error && <p className={"mt-3 text-center text-[0.9375rem]/5 text-red-300"} role={"alert"}>{error}</p>}
 
         <ul className={"mt-3 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain [scrollbar-width:none]"}>
-          {list?.length === 0 && !error && <li className={"py-16 text-center text-[0.9375rem]/5 text-stone-300"}>{text ? "No player with that name." : asking ? "No requests right now." : "No friends yet. Find some above."}</li>}
+          {list?.length === 0 && !error && <li className={"py-16 text-center text-[0.9375rem]/5 text-stone-300"}>{empty}</li>}
 
           {list?.map((player) => (
             <FriendRow busy={busy === player.id} key={player.id} player={player} onAdd={() => change(friendAdd, player.id)} onRemove={() => change(friendRemove, player.id)} onVisit={() => visit(player.id)} />
           ))}
+
+          {isListing && !found && !error && (
+            <li className={"flex justify-center py-16"}>
+              <GameLoader />
+            </li>
+          )}
+
+          {isListing && found && found.page < found.pages && (
+            <li>
+              <LoadMore key={text} page={found.page} onLoad={() => find(text, found.page + 1)} />
+            </li>
+          )}
         </ul>
       </DrawerContent>
     </Drawer>

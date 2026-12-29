@@ -2,7 +2,7 @@
 import { CardBack } from "@/components/game/card-back"
 import { STRIKE_ROUND, STRIKES } from "@/components/game/card-static"
 import { cn } from "@/lib/utils"
-import { useId } from "react"
+import { useEffect, useId, useState } from "react"
 
 export const MAX_CARD_LEVEL = 5
 /** The colours each gem drifts between: close to each other, but the top one has those of an Eternal card. */
@@ -83,19 +83,47 @@ export function LevelGem({ level, isMoving, label = "" }: { level: number, isMov
 function Lightning({ startsIn }: { startsIn?: number }) {
   const id = useId()
   const shift = startsIn !== undefined ? -startsIn : [ ...id ].reduce((sum, char) => sum * 31 + char.charCodeAt(0), 7) % STRIKE_ROUND
+  /** They never overlap. Only the one to be seen is on the page, since even an invisible one keeps the browser drawing. */
+  const [ at, setAt ] = useState<{ strike: number, count: number } | null>(null)
 
-  return STRIKES.map(({ d, colour, delay }) => (
+  useEffect(() => {
+    const from = performance.now() - shift * 1000
+    let timer: ReturnType<typeof setTimeout>
+
+    const wait = () => {
+      const now = (performance.now() - from) / 1000
+      const round = Math.floor(now / STRIKE_ROUND)
+      const next = STRIKES.findIndex(({ delay }) => delay > now - round * STRIKE_ROUND)
+      const strike = next < 0 ? 0 : next
+      const time = (next < 0 ? round + 1 : round) * STRIKE_ROUND + STRIKES[strike].delay
+
+      timer = setTimeout(() => {
+        setAt({ strike, count: time })
+        wait()
+      }, (time - now) * 1000 + 1)
+    }
+
+    wait()
+
+    return () => clearTimeout(timer)
+  }, [ shift ])
+
+  if (!at) return null
+
+  const { d, colour } = STRIKES[at.strike]
+
+  return (
     <svg
       aria-hidden
       className={"card-level-strike absolute -left-[20cqw] -top-[20cqw] h-[190cqw] w-[140cqw] max-w-none"}
-      key={delay}
-      style={{ animationDuration: `${STRIKE_ROUND}s`, animationDelay: `${delay - shift}s` }}
+      key={at.count}
       viewBox={"-20 -20 140 190"}
+      onAnimationEnd={() => setAt(null)}
     >
       <path d={d} fill={colour} stroke={colour} strokeWidth={2.4} style={{ filter: "blur(1.3px)" }} />
       <path d={d} fill={"#fff"} />
     </svg>
-  ))
+  )
 }
 
 /** The back of a card that spins on its way to the top level. Its gem still is the old one. */

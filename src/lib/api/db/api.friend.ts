@@ -21,13 +21,13 @@ export async function friendFindAll() {
   })
 }
 
-/** Players with the text in their name. */
-export async function friendSearch(search: string) {
+/** Every other player, or those with the text in their name, 20 at a time. */
+export async function friendSearch(search: string, page: number) {
   const token = await findCookie(Cookie.accessToken)
 
   return await api.get<HttpResponse<FriendPayload[]>>({
     url:         "/v1/friend/search",
-    params:      { search },
+    params:      { search: search || undefined, page },
     bearerToken: token,
     serviceKey:  Env.systemServiceKey,
   })

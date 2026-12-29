@@ -9,7 +9,7 @@ import { useGameSound } from "@/lib/hook/use-game-sound"
 import { cn } from "@/lib/utils"
 import { useInView, useReducedMotion } from "framer-motion"
 import Image from "next/image"
-import { type CSSProperties, type PointerEvent, useCallback, useEffect, useRef, useState } from "react"
+import { type CSSProperties, memo, type PointerEvent, useCallback, useEffect, useRef, useState } from "react"
 
 const HOLO_BG = "linear-gradient(135deg, #c4b5fd40, #f9a8d440, #a5f3fc40, #ddd6fe40, #fbcfe840, #99f6e440, #c4b5fd40)"
 const IRIDESCENT_BG = "linear-gradient(90deg, #c4b5fd, #f9a8d4, #a5f3fc, #ddd6fe, #fbcfe8, #99f6e4, #c4b5fd)"
@@ -52,8 +52,8 @@ const KEYFRAMES = `
   100% { transform: translateX(220%) rotate(12deg); }
 }
 @keyframes pc-iridescent {
-  0%   { background-position: 0% 50%; }
-  100% { background-position: 200% 50%; }
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
 }
 @keyframes pc-glow-pulse {
   0%, 100% { opacity: 0.5; }
@@ -91,6 +91,16 @@ interface PackCardProps {
 }
 
 type OnLight = (index: number, node: HTMLImageElement | null) => (() => void) | undefined
+
+/** The colours of the foil flowing by, over all of its parent. It slides a wide strip: moving the background instead makes the browser paint every frame. */
+function Shine({ isMoving = true, seconds }: { isMoving?: boolean, seconds: number }) {
+  return (
+    <div
+      className={"absolute inset-y-0 left-0 w-[400%]"}
+      style={{ background: IRIDESCENT_BG, backgroundSize: "50% 100%", animation: isMoving ? `pc-iridescent ${seconds}s linear infinite` : undefined }}
+    />
+  )
+}
 
 /** The folds and lights over one part of the pack. */
 function Foil({ top, onLight }: { top: number, onLight: OnLight }) {
@@ -139,7 +149,7 @@ function UuidBarcode({ uuid }: { uuid: string }) {
 
 /* ── Seal Content (shared between torn halves) ── */
 
-function SealContent({ onLight }: { onLight: OnLight }) {
+function SealContent({ isMoving, onLight }: { isMoving: boolean, onLight: OnLight }) {
   return (
     <div
       className={"absolute inset-0 isolate flex items-center justify-center overflow-hidden"}
@@ -162,17 +172,16 @@ function SealContent({ onLight }: { onLight: OnLight }) {
 
       {/* Iridescent overlay — masked out around hang hole */}
       <div
-        className={"pointer-events-none absolute inset-0"}
+        className={"pointer-events-none absolute inset-0 overflow-hidden"}
         style={{
-          background:     IRIDESCENT_BG,
-          backgroundSize: "200% 100%",
-          animation:      "pc-iridescent 4s linear infinite",
-          mixBlendMode:   "overlay",
-          opacity:        0.5,
-          mask:           "radial-gradient(circle 5cqw at 50% 50%, transparent 95%, black 100%)",
-          WebkitMask:     "radial-gradient(circle 5cqw at 50% 50%, transparent 95%, black 100%)",
+          mixBlendMode: "overlay",
+          opacity:      0.5,
+          mask:         "radial-gradient(circle 5cqw at 50% 50%, transparent 95%, black 100%)",
+          WebkitMask:   "radial-gradient(circle 5cqw at 50% 50%, transparent 95%, black 100%)",
         }}
-      />
+      >
+        <Shine isMoving={isMoving} seconds={4} />
+      </div>
 
       {/* Hang hole */}
       <div
@@ -197,13 +206,15 @@ type TearDirection = "left" | "right"
 interface SealedTopEdgeProps {
   blowAway:       boolean
   highestRarity?: Rarity | null
+  /** Its colours flow. Off while nobody can see it. */
+  isMoving:       boolean
   onLight:        OnLight
   showTear:       boolean
   tearDirection:  TearDirection
   tearProgress:   number
 }
 
-function SealedTopEdge({ blowAway, highestRarity, onLight, showTear, tearDirection, tearProgress }: SealedTopEdgeProps) {
+function SealedTopEdge({ blowAway, highestRarity, isMoving, onLight, showTear, tearDirection, tearProgress }: SealedTopEdgeProps) {
   const isLeft = tearDirection === "left"
   const beamX = isLeft ? (1 - tearProgress) * 100 : tearProgress * 100
 
@@ -214,15 +225,11 @@ function SealedTopEdge({ blowAway, highestRarity, onLight, showTear, tearDirecti
       {/* Iridescent light behind seal — visible where seal is torn away */}
       {(showTear || blowAway) && (
         <div
-          className={"pointer-events-none absolute inset-0"}
-          style={{
-            ...foilShape(0),
-            background:     IRIDESCENT_BG,
-            backgroundSize: "200% 100%",
-            animation:      "pc-iridescent 3s linear infinite",
-            opacity:        blowAway ? 1 : Math.min(0.8, tearProgress * 2),
-          }}
-        />
+          className={"pointer-events-none absolute inset-0 overflow-hidden"}
+          style={{ ...foilShape(0), opacity: blowAway ? 1 : Math.min(0.8, tearProgress * 2) }}
+        >
+          <Shine seconds={3} />
+        </div>
       )}
 
       {/* Seal — clipped to show only un-torn right portion */}
@@ -239,7 +246,7 @@ function SealedTopEdge({ blowAway, highestRarity, onLight, showTear, tearDirecti
           transition:      !blowAway && !showTear ? "clip-path 0.3s ease-out" : undefined,
         }}
       >
-        <SealContent onLight={onLight} />
+        <SealContent isMoving={isMoving} onLight={onLight} />
       </div>
 
       {/* Iridescent line at seal–artwork boundary */}
@@ -250,17 +257,16 @@ function SealedTopEdge({ blowAway, highestRarity, onLight, showTear, tearDirecti
         >
           {/* Core iridescent line */}
           <div
-            className={"absolute inset-x-0"}
+            className={"absolute inset-x-0 overflow-hidden"}
             style={{
-              top:            "50%",
-              height:         "1.2cqw",
-              transform:      "translateY(-50%)",
-              background:     IRIDESCENT_BG,
-              backgroundSize: "200% 100%",
-              animation:      "pc-iridescent 2s linear infinite",
-              opacity:        showTear ? Math.min(1, tearProgress * 2.5) : 0.5,
+              top:       "50%",
+              height:    "1.2cqw",
+              transform: "translateY(-50%)",
+              opacity:   showTear ? Math.min(1, tearProgress * 2.5) : 0.5,
             }}
-          />
+          >
+            <Shine isMoving={isMoving} seconds={2} />
+          </div>
 
           {/* Wider soft glow */}
           <div
@@ -344,7 +350,8 @@ function SealedTopEdge({ blowAway, highestRarity, onLight, showTear, tearDirecti
   )
 }
 
-export function PackCard({ highestRarity, isTearing = false, onClick, onTearComplete, pack, tiltEnabled = true }: PackCardProps) {
+/** Memo, so a swipe through the shelf only draws the two packs that change. */
+export const PackCard = memo(function PackCard({ highestRarity, isTearing = false, onClick, onTearComplete, pack, tiltEnabled = true }: PackCardProps) {
   const cardRef = useRef<HTMLDivElement>(null)
   const lightsRef = useRef<Record<number, Set<HTMLImageElement>>>({})
   const pointerRef = useRef<{ x: number, y: number } | null>(null)
@@ -504,7 +511,7 @@ export function PackCard({ highestRarity, isTearing = false, onClick, onTearComp
 
   return (
     <div className={cn("relative mx-auto w-full select-none", onClick && "cursor-pointer")} style={{ containerType: "inline-size" }} onClick={onClick}>
-      <style>{KEYFRAMES}</style>
+      <style href={"pack-card"} precedence={"default"}>{KEYFRAMES}</style>
 
       {/* Tear hint — above the card */}
       {isTearing && tearProgress === 0 && !blowAway && (
@@ -535,7 +542,7 @@ export function PackCard({ highestRarity, isTearing = false, onClick, onTearComp
         <div className={"relative"}>
 
           {/* Sealed top edge with hang hole + tear support */}
-          <SealedTopEdge blowAway={blowAway} highestRarity={highestRarity} showTear={tearProgress > 0.02} tearDirection={tearDirection} tearProgress={tearProgress} onLight={handleLight} />
+          <SealedTopEdge blowAway={blowAway} highestRarity={highestRarity} isMoving={inView} showTear={tearProgress > 0.02} tearDirection={tearDirection} tearProgress={tearProgress} onLight={handleLight} />
 
           {/* Main wrapper area — negative margin tucks under seal to prevent gap during tilt */}
           <div className={"relative isolate overflow-hidden"} style={{ ...foilShape(BODY_TOP), marginTop: "-0.5cqw" }}>
@@ -628,33 +635,31 @@ export function PackCard({ highestRarity, isTearing = false, onClick, onTearComp
 
               {/* Iridescent overlay */}
               <div
-                className={"pointer-events-none absolute inset-0"}
-                style={{
-                  background:     IRIDESCENT_BG,
-                  backgroundSize: "200% 100%",
-                  animation:      "pc-iridescent 4s linear infinite",
-                  mixBlendMode:   "overlay",
-                  opacity:        0.5,
-                }}
-              />
+                className={"pointer-events-none absolute inset-0 overflow-hidden"}
+                style={{ mixBlendMode: "overlay", opacity: 0.5 }}
+              >
+                <Shine isMoving={inView} seconds={4} />
+              </div>
             </div>
 
             <Foil top={BODY_TOP} onLight={handleLight} />
           </div>
 
           {/* Idle holo shimmer sweep */}
-          <div className={"pointer-events-none absolute inset-0 z-20 overflow-hidden"} style={foilShape(0)}>
-            <div
-              className={"absolute inset-0"}
-              style={{
-                background:   HOLO_BG,
-                mixBlendMode: "color-dodge",
-                mask:         "linear-gradient(80deg, transparent 40%, black 48%, black 52%, transparent 60%)",
-                WebkitMask:   "linear-gradient(80deg, transparent 40%, black 48%, black 52%, transparent 60%)",
-                animation:    "pc-idle-shimmer 3.5s ease-in-out infinite",
-              }}
-            />
-          </div>
+          {inView && (
+            <div className={"pointer-events-none absolute inset-0 z-20 overflow-hidden"} style={foilShape(0)}>
+              <div
+                className={"absolute inset-0"}
+                style={{
+                  background:   HOLO_BG,
+                  mixBlendMode: "color-dodge",
+                  mask:         "linear-gradient(80deg, transparent 40%, black 48%, black 52%, transparent 60%)",
+                  WebkitMask:   "linear-gradient(80deg, transparent 40%, black 48%, black 52%, transparent 60%)",
+                  animation:    "pc-idle-shimmer 3.5s ease-in-out infinite",
+                }}
+              />
+            </div>
+          )}
         </div>
 
       </div>
@@ -670,4 +675,4 @@ export function PackCard({ highestRarity, isTearing = false, onClick, onTearComp
       />
     </div>
   )
-}
+})

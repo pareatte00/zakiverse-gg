@@ -25,9 +25,13 @@ export interface ChallengePayload {
 
 export interface ChallengeCheckPayload {
   /** Done since the last check. */
-  earned:    ChallengePayload[]
+  earned:      ChallengePayload[]
   /** Rewards that wait. */
-  claimable: number
+  claimable:   number
+  /** Cards at the top level with a prize that waits. */
+  card_prizes: number
+  /** Sets that the player has every card of and did not solve. */
+  ready_sets:  number
 }
 
 /** What a player may know about a set of cards that belong together. The API never says which cards they are. */

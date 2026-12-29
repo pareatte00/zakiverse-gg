@@ -11,6 +11,7 @@ import { usePackOpening } from "@/components/game/pack-opening/use-pack-opening"
 import { PackFlow } from "@/components/game/pack-flow"
 import { EventIcon } from "@/components/game/event-icon"
 import { type CardEvent, EVENTS } from "@/components/game/event-effect"
+import { useInbox } from "@/components/provider/InboxProvider"
 import { useChallenges } from "@/components/provider/ChallengeProvider"
 import type { PackPayload } from "@/lib/api/db/api.pack"
 import { packFindOneById } from "@/lib/api/db/api.pack"
@@ -162,6 +163,7 @@ export function PackShelf() {
   const [ infoOpen, setInfoOpen ] = useState(false)
   const [ infoLoading, setInfoLoading ] = useState(false)
   const { play, muted } = useGameSound()
+  const { reload: checkInbox } = useInbox()
   const { countTo, seeOf, unlock } = useChallenges()
   const handleInfo = useCallback(async (pack: PackPayload) => {
     seeOf("fine_print", 3, pack.id)
@@ -195,14 +197,14 @@ export function PackShelf() {
     initialized.current = true
 
     void (async () => {
-      const { response } = await packPoolFindActiveBanners()
+      const [ { response } ] = await Promise.all([ packPoolFindActiveBanners(), checkInbox() ])
       const loaded = (response?.payload ?? []).flatMap(toShelf)
 
       setPacks(loaded)
       setShowEvents(loaded.length > 0 && loaded.every((pack) => pack.event))
       setLoading(false)
     })()
-  }, [])
+  }, [ checkInbox ])
 
   // The next packs come by themselves, but never under a pack that is being opened.
   const isBusy = !!inspectPack || !!opening || infoOpen || state.phase !== "idle"
@@ -210,16 +212,26 @@ export function PackShelf() {
   useEffect(() => {
     if (isBusy || !packs.some((pack) => pack.endsAt)) return
 
-    const id = setInterval(async () => {
+    const load = async () => {
       if (document.hidden || !packs.some((pack) => pack.endsAt && Date.parse(pack.endsAt) <= Date.now())) return
 
       const { response } = await packPoolFindActiveBanners()
 
-      if (response?.payload) setPacks(response.payload.flatMap(toShelf))
-    }, REFRESH_MS)
+      if (!response?.payload) return
 
-    return () => clearInterval(id)
-  }, [ isBusy, packs ])
+      // Their intro comes first, so it has to be known before they are shown.
+      await checkInbox()
+      setPacks(response.payload.flatMap(toShelf))
+    }
+    const id = setInterval(load, REFRESH_MS)
+
+    document.addEventListener("visibilitychange", load)
+
+    return () => {
+      clearInterval(id)
+      document.removeEventListener("visibilitychange", load)
+    }
+  }, [ checkInbox, isBusy, packs ])
 
   const shown = useMemo(() => packs.filter((pack) => !!pack.event === showEvents), [ packs, showEvents ])
   const pack = shown[at] ?? shown[0]

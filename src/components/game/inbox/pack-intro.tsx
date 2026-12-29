@@ -65,15 +65,17 @@ function placeOf(index: number, step: number, total: number, stage: Stage, isEve
 }
 
 interface PackIntroProps {
-  packs:   PackPayload[]
+  packs:      PackPayload[]
+  /** Covers the screen at once, so nothing behind it gives the packs away. */
+  isInstant?: boolean
   /** Leaves for the packs. */
-  onClose: () => void
+  onClose:    () => void
   /** Leaves early, back to where the intro was opened. isEarly: before the second pack. */
-  onSkip:  (isEarly: boolean) => void
+  onSkip:     (isEarly: boolean) => void
 }
 
 /** Shows every new pack, one for each tap, and then all of them together. Those of an event come first, in a part of their own. */
-export function PackIntro({ packs: all, onClose, onSkip }: PackIntroProps) {
+export function PackIntro({ packs: all, isInstant = false, onClose, onSkip }: PackIntroProps) {
   const dialogRef = useRef<HTMLDivElement>(null)
   const [ parts ] = useState(() => [ all.filter((pack) => pack.event), all.filter((pack) => !pack.event) ].filter((part) => part.length > 0))
   const [ part, setPart ] = useState(0)
@@ -123,7 +125,7 @@ export function PackIntro({ packs: all, onClose, onSkip }: PackIntroProps) {
         aria-label={"New packs"}
         className={"fixed inset-0 isolate z-[90] cursor-pointer select-none overflow-clip bg-stone-950 outline-none"}
         exit={{ opacity: 0, scale: 1.08 }}
-        initial={{ opacity: 0 }}
+        initial={{ opacity: isInstant ? 1 : 0 }}
         ref={dialogRef}
         role={"dialog"}
         tabIndex={-1}

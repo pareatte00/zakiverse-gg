@@ -18,7 +18,7 @@ interface ProfileViewProps {
 
 /** Who a player is, and under it what they collected. */
 export function ProfileView({ profile, action, onPoke, children }: ProfileViewProps) {
-  const { username, title, bio, cover, showcase_cards: showcase } = profile
+  const { username, title, bio, cover, showcase_cards: showcase, showcase_spots: spots } = profile
 
   return (
     // The cover starts at the very top, behind the header.
@@ -52,7 +52,11 @@ export function ProfileView({ profile, action, onPoke, children }: ProfileViewPr
 
       {showcase.length > 0 && (
         <section aria-label={"Favorite cards"} className={"mx-4 mb-2 mt-5 grid grid-cols-3 gap-3"}>
-          {showcase.map((card, i) => <GameCard noParticles anime={card.anime.title} backgroundImage={card.config?.background_image} event={card.event} image={card.image} key={i} level={card.level} name={card.name} rarity={card.rarity} tag={card.tag_name || undefined} />)}
+          {showcase.map((card, i) => (
+            <div className={"min-w-0"} key={spots[i]} style={{ gridColumnStart: spots[i] + 1 }}>
+              <GameCard noParticles anime={card.anime.title} backgroundImage={card.config?.background_image} event={card.event} image={card.image} level={card.level} name={card.name} rarity={card.rarity} tag={card.tag_name || undefined} />
+            </div>
+          ))}
         </section>
       )}
 

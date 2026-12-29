@@ -20,6 +20,8 @@ interface PackFlowProps<T extends PackArt> {
 const DRAG_FROM = 6
 /** How far a flick carries on, in milliseconds of its speed. */
 const GLIDE_MS = 260
+/** Packs further from the middle than this are off the screen and not drawn. The next one is ready before it comes in. */
+const DRAWN = 2.5
 
 /** Packs you swipe through: the middle one is big, the ones beside it turn away, a little higher to stay clear of the corners below. */
 export function PackFlow<T extends PackArt>({ packs, width, isPaused, onChange, onSelect }: PackFlowProps<T>) {
@@ -35,14 +37,18 @@ export function PackFlow<T extends PackArt>({ packs, width, isPaused, onChange, 
 
     const draw = () => {
       const middle = box.scrollLeft + box.clientWidth / 2
+      // All of them measured before the first one moves, or the browser works out the page again for each.
+      const items = ([ ...box.children ] as HTMLElement[]).map((item) => ({ item, off: (item.offsetLeft + item.offsetWidth / 2 - middle) / item.offsetWidth }))
       let best = 0
       let near = Infinity
 
-      ;[ ...box.children ].forEach((child, i) => {
-        const item = child as HTMLElement
-        const off = (item.offsetLeft + item.offsetWidth / 2 - middle) / item.offsetWidth
+      items.forEach(({ item, off }, i) => {
         const by = Math.max(-1.5, Math.min(1.5, off))
         const inner = item.firstElementChild as HTMLElement
+        const isNear = Math.abs(off) < DRAWN
+
+        inner.style.visibility = isNear ? "" : "hidden"
+        if (!isNear) return
 
         inner.style.transform = `perspective(800px) translate(${-by * 18}%, ${-Math.abs(by) * 8}%) rotateY(${-by * 32}deg) scale(${1 - Math.abs(by) * 0.28})`
         inner.style.filter = by === 0 ? "" : `brightness(${1 - Math.abs(by) * 0.45})`

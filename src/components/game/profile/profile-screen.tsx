@@ -14,11 +14,13 @@ import { challengeFindAll } from "@/lib/api/db/api.challenge"
 import { friendAdd, friendFindAll, friendRemove } from "@/lib/api/db/api.friend"
 import { type FriendStatus, profileFindChallenges, profileFindCollection, profileFindOne, profileGetMe, type ProfilePayload, type UpdateProfileRequest } from "@/lib/api/db/api.profile"
 import { RARITIES } from "@/lib/const/const.rarity"
+import { Private } from "@/lib/const/const.url"
 import { getRemote, useRemote } from "@/lib/hook/use-remote"
 import { useViews } from "@/lib/hook/use-views"
 import { ME, updateMe } from "@/lib/me"
 import { looksOf } from "@/lib/silly"
 import { cn } from "@/lib/utils"
+import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useState } from "react"
 
 const STATUE_MS = 60_000
@@ -57,7 +59,7 @@ function FriendButton({ status, busy, onAdd, onRemove }: { status: FriendStatus,
 }
 
 /** Everything to choose from, for the edit page. Only loaded once that is open. */
-function EditScreen({ profile, isMine, isHidden, startTab, onBack, onChallenge }: { profile: ProfilePayload, isMine: boolean, isHidden: boolean, startTab: EditTab, onBack: () => void, onChallenge: (code: string) => void }) {
+function EditScreen({ profile, isMine, isHidden, startTab, onBack, onChallenge, onSolve }: { profile: ProfilePayload, isMine: boolean, isHidden: boolean, startTab: EditTab, onBack: () => void, onChallenge: (code: string) => void, onSolve: (code: string, tab: EditTab) => void }) {
   const { countTo, revision, search, seeOf, unlock } = useChallenges()
   const collection = useRemote(`collection:${profile.id}`, () => profileFindCollection(profile.id))
   const challenges = useRemote(isMine ? CHALLENGES : `challenges:${profile.id}`, () => isMine ? challengeFindAll() : profileFindChallenges(profile.id))
@@ -107,12 +109,14 @@ function EditScreen({ profile, isMine, isHidden, startTab, onBack, onChallenge }
       onChallenge={onChallenge}
       onChange={change}
       onSearch={search}
+      onSolve={onSolve}
     />
   )
 }
 
 /** The profile of a player with everything that opens from it. Without an id it is the player's own. */
 export function ProfileScreen({ id }: { id?: string }) {
+  const router = useRouter()
   const { user } = useUser()
   const isMine = !id || user?.id === id
   const { data: profile, failed, reload } = useRemote(isMine ? ME : `profile:${id}`, () => isMine ? profileGetMe() : profileFindOne(id))
@@ -151,6 +155,12 @@ export function ProfileScreen({ id }: { id?: string }) {
 
   if (!profile) return failed ? <p className={"px-4 py-24 text-center text-[0.9375rem]/5 text-stone-300"}>{isMine ? "Could not load your profile." : "This player was not found."}</p> : <GameLoader className={"mx-auto my-24"} />
 
+  /** Coming back opens the same tab again. */
+  function solve(set: string, tab: EditTab) {
+    window.history.replaceState(null, "", `?${new URLSearchParams({ ...Object.fromEntries(params), tab })}`)
+    router.push(`${Private.Collection}?view=combine&set=${encodeURIComponent(set)}&from=profile`)
+  }
+
   async function changeFriend(call: typeof friendAdd) {
     setBusy(true)
     await call(profile!.id).catch(() => null)
@@ -162,7 +172,7 @@ export function ProfileScreen({ id }: { id?: string }) {
     <>
       {(view === "edit" || goTo) && (
         <div hidden={view !== "edit"}>
-          <EditScreen isHidden={view !== "edit"} isMine={isMine} profile={profile} startTab={startTab} onBack={back} onChallenge={(code) => open({ view: "challenges", at: code })} />
+          <EditScreen isHidden={view !== "edit"} isMine={isMine} profile={profile} startTab={startTab} onBack={back} onChallenge={(code) => open({ view: "challenges", at: code })} onSolve={solve} />
         </div>
       )}
 

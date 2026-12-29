@@ -1,8 +1,11 @@
 "use client"
 
 import { PopIcon, THUMB_SLIDE } from "@/components/game/pop-icon"
+import { RedCount } from "@/components/game/red-count"
+import { useChallenges } from "@/components/provider/ChallengeProvider"
 import { Private } from "@/lib/const/const.url"
 import { useCovered } from "@/lib/hook/use-covered"
+import { useScrollRest } from "@/lib/hook/use-scroll-rest"
 import { cn } from "@/lib/utils"
 import { motion, MotionConfig } from "framer-motion"
 import Link from "next/link"
@@ -19,6 +22,10 @@ const NAV_ITEMS = [
 export function GameNavbar() {
   const pathname = usePathname()
   const isCovered = useCovered()
+
+  useScrollRest()
+
+  const { claimable, cardPrizes, readySets } = useChallenges()
   // The tapped tab lights up at once instead of waiting for its page to load.
   const [ tapped, setTapped ] = useState<string | null>(null)
   const [ hops, setHops ] = useState(0)
@@ -60,11 +67,12 @@ export function GameNavbar() {
 
           {NAV_ITEMS.map((item, i) => {
             const isActive = i === activeIndex
+            const waiting = item.href === Private.Profile ? claimable : item.href === Private.Collection ? cardPrizes + readySets : 0
 
             return (
               <Link
                 aria-current={pathname === item.href ? "page" : undefined}
-                aria-label={item.label}
+                aria-label={waiting > 0 ? `${item.label}, ${waiting} waiting` : item.label}
                 className={cn(
                   "relative flex h-full flex-1 items-center justify-center rounded-full transition-opacity duration-200",
                   !isActive && item.href !== Private.Home && "opacity-80 hover:opacity-100",
@@ -74,6 +82,7 @@ export function GameNavbar() {
                 onClick={(event) => handleTap(event, item.href)}
               >
                 <PopIcon className={"h-7.5 w-7.5"} play={isActive ? hops : 0} src={item.icon} />
+                <RedCount className={"left-1/2 top-1 ml-1.5"} count={waiting} />
               </Link>
             )
           })}
