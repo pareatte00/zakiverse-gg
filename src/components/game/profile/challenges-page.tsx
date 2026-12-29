@@ -122,7 +122,10 @@ export function ChallengesPage({ profile, isMine, goTo, onBack, onChange }: Chal
   const animes = [ ...new Set(list.flatMap((item) => animeOf.get(item.code) ?? [])) ].sort()
   const ofAnime = anime ? list.filter((item) => animeOf.get(item.code) === anime) : list
   const shown = ofAnime.filter((item) => (view !== "Done" || item.is_earned) && (has(item.label) || has(item.how)))
-  const groups = [ ...new Set(shown.map((item) => item.group)) ]
+  /** Done starts with these, before the groups. */
+  const waiting = view === "Done" ? shown.filter((item) => toClaim.includes(item)) : []
+  const grouped = shown.filter((item) => !waiting.includes(item))
+  const groups = [ ...new Set(grouped.map((item) => item.group)) ]
   const isEmpty = isLoaded && (view === "Closest" ? closest : shown).length === 0
 
   return (
@@ -204,6 +207,17 @@ export function ChallengesPage({ profile, isMine, goTo, onBack, onChange }: Chal
           ? <ul className={"space-y-2"}>{closest.map(row)}</ul>
           : (
             <div className={"space-y-6"}>
+              {waiting.length > 0 && (
+                <section>
+                  <h3 className={"mb-2.5 flex items-baseline justify-between text-[1.0625rem]/5.5 font-semibold text-stone-50"}>
+                    To claim
+                    <span className={"text-[0.8125rem]/4.5 font-medium tabular-nums text-stone-400"}>{waiting.length}</span>
+                  </h3>
+
+                  <ul className={"space-y-2"}>{waiting.map(row)}</ul>
+                </section>
+              )}
+
               {groups.map((group) => {
                 const all = ofAnime.filter((item) => item.group === group)
 
@@ -214,7 +228,7 @@ export function ChallengesPage({ profile, isMine, goTo, onBack, onChange }: Chal
                       <span className={"text-[0.8125rem]/4.5 font-medium tabular-nums text-stone-400"}>{`${all.filter((item) => item.is_earned).length} of ${all.length}`}</span>
                     </h3>
 
-                    <ul className={"space-y-2"}>{shown.filter((item) => item.group === group).map(row)}</ul>
+                    <ul className={"space-y-2"}>{grouped.filter((item) => item.group === group).map(row)}</ul>
                   </section>
                 )
               })}
