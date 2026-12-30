@@ -22,7 +22,7 @@ import { useSwipeCode } from "@/lib/hook/use-swipe-code"
 import { useGameSound } from "@/lib/hook/use-game-sound"
 import { timeLeft } from "@/lib/time-left"
 import { cn } from "@/lib/utils"
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 
 const MAX_WIDTH = 270
 const MIN_WIDTH = 120
@@ -42,6 +42,8 @@ const fitWidth = ({ width, height }: { width: number, height: number }) => Math.
 const DAY_MS = 86_400_000
 /** How often to look for the next packs once their time has come. */
 const REFRESH_MS = 15_000
+/** How often to wait for the news about new packs before they are shown without it. */
+const MAX_UNTOLD = 4
 /** After this many packs without it, the device cannot do 3D. */
 const MAX_FAILURES = 2
 
@@ -163,7 +165,11 @@ export function PackShelf() {
   const [ infoOpen, setInfoOpen ] = useState(false)
   const [ infoLoading, setInfoLoading ] = useState(false)
   const { play, muted } = useGameSound()
-  const { reload: checkInbox } = useInbox()
+  const { reload: checkInbox, isIntroDue, introPacks } = useInbox()
+  /** What is open by now, until it may be shown. */
+  const [ next, setNext ] = useState<ShelfPack[] | null>(null)
+  const untold = useRef(0)
+  const shownIntro = useRef<PackPayload[] | null>(null)
   const { countTo, seeOf, unlock } = useChallenges()
   const handleInfo = useCallback(async (pack: PackPayload) => {
     seeOf("fine_print", 3, pack.id)
@@ -219,9 +225,15 @@ export function PackShelf() {
 
       if (!response?.payload) return
 
-      // Their intro comes first, so it has to be known before they are shown.
-      await checkInbox()
-      setPacks(response.payload.flatMap(toShelf))
+      const list = response.payload.flatMap(toShelf)
+      // Their intro comes first, so it has to be known before they are shown. The server opens them a moment before it tells.
+      const told = (await checkInbox())?.flatMap((message) => message.packs) ?? []
+      const isUntold = list.some((pack) => ![ ...packs, ...told ].some((known) => known.id === pack.id))
+
+      if (isUntold && untold.current++ < MAX_UNTOLD) return
+
+      untold.current = 0
+      setNext(list)
     }
     const id = setInterval(load, REFRESH_MS)
 
@@ -232,6 +244,24 @@ export function PackShelf() {
       document.removeEventListener("visibilitychange", load)
     }
   }, [ checkInbox, isBusy, packs ])
+
+  // An intro can bring packs while the others stay, when an event opens for example.
+  useEffect(() => {
+    if (loading || !introPacks || shownIntro.current === introPacks) return
+
+    shownIntro.current = introPacks
+    if (introPacks.every((pack) => packs.some((known) => known.id === pack.id))) return
+
+    void packPoolFindActiveBanners().then(({ response }) => response?.payload && setNext(response.payload.flatMap(toShelf))).catch(() => null)
+  }, [ introPacks, loading, packs ])
+
+  // The new packs change places with the old ones behind their intro, never before it.
+  useLayoutEffect(() => {
+    if (!next || isIntroDue || isBusy) return
+
+    setPacks(next)
+    setNext(null)
+  }, [ next, isIntroDue, isBusy ])
 
   const shown = useMemo(() => packs.filter((pack) => !!pack.event === showEvents), [ packs, showEvents ])
   const pack = shown[at] ?? shown[0]

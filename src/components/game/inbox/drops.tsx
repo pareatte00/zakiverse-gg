@@ -54,15 +54,17 @@ export const inHand = (index: number, total: number) => {
 }
 
 const PACK_WIDTH = 128
+/** A pack that is not given away yet. */
+const Secret = () => <span aria-hidden className={"flex aspect-[1/1.92] w-full items-center justify-center rounded-2xl border-2 border-dashed border-violet-300/60 bg-[#241b3d] text-5xl font-bold text-violet-200"}>?</span>
 
-/** New packs in the inbox: they come up from below and open like a hand of cards. */
-export function DropBanner({ packs, onSee }: { packs: PackArt[], onSee: () => void }) {
+/** New packs in the inbox: they come up from below and open like a hand of cards. isSecret: the intro shows which ones. */
+export function DropBanner({ packs, isSecret, onSee }: { packs: PackArt[], isSecret: boolean, onSee: () => void }) {
   const shown = packs.slice(0, MAX_SHOWN)
 
   return (
     <div className={"relative isolate shrink-0 overflow-clip rounded-3xl border border-white/15 bg-stone-950"}>
-      <button aria-label={`${packs.length} new packs`} className={"relative block h-64 w-full"} type={"button"} onClick={onSee}>
-        <Glow key={shown[0].id} pack={shown[0]} />
+      <button aria-label={`${packs.length} new packs`} className={"relative block h-64 w-full"} data-secret={isSecret || undefined} type={"button"} onClick={onSee}>
+        {!isSecret && <Glow key={shown[0].id} pack={shown[0]} />}
         <DropTitle className={"absolute inset-x-0 top-4 h-7"} count={packs.length} more={packs.length - shown.length} />
 
         {shown.map((pack, i) => {
@@ -77,7 +79,7 @@ export function DropBanner({ packs, onSee }: { packs: PackArt[], onSee: () => vo
               style={{ width: PACK_WIDTH, marginLeft: -PACK_WIDTH / 2, zIndex }}
               transition={{ ...SPRING, delay: 0.25 + Math.abs(x) * 0.17 }}
             >
-              <Still pack={pack} />
+              {isSecret ? <Secret /> : <Still pack={pack} />}
             </motion.span>
           )
         })}

@@ -144,6 +144,8 @@ interface InboxSheetProps {
   pulls:        EchoPayload[] | null
   /** The new packs, for the banner on top. */
   packs:        PackPayload[]
+  /** Their intro was not seen yet. */
+  isSecret:     boolean
   pickedIds:    string[]
   /** The message that is being claimed, or "all". */
   claiming:     string | null
@@ -159,7 +161,7 @@ interface InboxSheetProps {
 
 const Empty = ({ children }: { children: string }) => <li className={"py-16 text-center text-[0.9375rem]/5 text-stone-300"}>{children}</li>
 
-export function InboxSheet({ open, tab, messages, pulls, packs, pickedIds, claiming, failed, onOpenChange, onTabChange, onRead, onClaim, onOpenPull, onOpenPacks }: InboxSheetProps) {
+export function InboxSheet({ open, tab, messages, pulls, packs, isSecret, pickedIds, claiming, failed, onOpenChange, onTabChange, onRead, onClaim, onOpenPull, onOpenPacks }: InboxSheetProps) {
   const [ openId, setOpenId ] = useState<string | null>(null)
   const list = messages?.filter((message) => message.packs.length === 0)
   const ready = list?.filter(canClaim) ?? []
@@ -196,7 +198,7 @@ export function InboxSheet({ open, tab, messages, pulls, packs, pickedIds, claim
 
           {tab === "mail" && packs.length > 0 && (
             <li className={"mb-1 shrink-0"}>
-              <DropBanner key={packs[0].id} packs={packs} onSee={onOpenPacks} />
+              <DropBanner isSecret={isSecret} key={packs[0].id} packs={packs} onSee={onOpenPacks} />
             </li>
           )}
 

@@ -28,17 +28,23 @@ const TOLD_KEY = "pulls-told-at"
 const MAX_BANNERS = 2
 /** With a slow answer the player gets to see Home anyway. */
 const CURTAIN_MS = 8000
+/** How soon the intro of new packs looks again whether the sheet in its way has closed. */
+const SHEET_MS = 300
 const TABS: InboxTab[] = [ "mail", "pulls" ]
 
 interface InboxContextValue {
   /** Everything new or waiting. */
-  unread: number
-  show:   (tab: InboxTab) => void
-  /** Asks for everything again. New packs start their intro before it is done. */
-  reload: () => Promise<void>
+  unread:     number
+  show:       (tab: InboxTab) => void
+  /** Asks for everything again. New packs start their intro before it is done. Null when there was no answer. */
+  reload:     () => Promise<InboxMessagePayload[] | null>
+  /** New packs came and their intro is still to start, so nothing may show them yet. */
+  isIntroDue: boolean
+  /** The packs of the intro that covers the screen now. */
+  introPacks: PackPayload[] | null
 }
 
-const InboxContext = createContext<InboxContextValue>({ unread: 0, show: () => {}, reload: async () => {} })
+const InboxContext = createContext<InboxContextValue>({ unread: 0, show: () => {}, reload: async () => null, isIntroDue: false, introPacks: null })
 
 /** Messages, gifts, new packs and the big pulls of others, with the sheet they are in. */
 export function InboxProvider({ children }: { children: ReactNode }) {
@@ -68,7 +74,7 @@ export function InboxProvider({ children }: { children: ReactNode }) {
     + (packs.isRead ? 0 : 1)
     + (seenAt === null ? 0 : pulls?.filter((pull) => pull.created_at > seenAt).length ?? 0)
   /** One answer is enough for everybody who asks at the same time. */
-  const asking = useRef<Promise<void> | null>(null)
+  const asking = useRef<Promise<InboxMessagePayload[] | null> | null>(null)
   const reload = useCallback(() => {
     asking.current ??= (async () => {
       // Requests leave one after the other, and Home waits for this one.
@@ -82,6 +88,8 @@ export function InboxProvider({ children }: { children: ReactNode }) {
 
       setIsChecked(true)
       asking.current = null
+
+      return answer?.response?.payload ?? null
     })()
 
     return asking.current
@@ -109,16 +117,22 @@ export function InboxProvider({ children }: { children: ReactNode }) {
 
   const isHome = pathname === Private.Home
   const isNamed = !!user?.is_name_chosen
+  const [ looks, setLooks ] = useState(0)
 
   // New packs show themselves once, the first time a player is on Home after they came.
   // Before the screen is painted, so the packs are never seen first.
   useLayoutEffect(() => {
     if (packs.isRead || intro || isOpen || !isHome || !isNamed || !mayInterrupt) return
-    // Under a sheet it waits for the next look at the inbox
-    if (document.querySelector("[role=dialog]")) return
+
+    // It starts once the sheet that is open has closed
+    if (document.querySelector("[role=dialog]")) {
+      const id = setTimeout(() => setLooks((count) => count + 1), SHEET_MS)
+
+      return () => clearTimeout(id)
+    }
 
     setIntro({ packs: packs.packs, isAuto: true })
-  }, [ packs, intro, isOpen, isHome, isNamed, mayInterrupt ])
+  }, [ packs, intro, isOpen, isHome, isNamed, mayInterrupt, looks ])
 
   // The curtain stays for a new player who still has to choose a name, when an intro comes after it.
   useLayoutEffect(() => {
@@ -250,7 +264,9 @@ export function InboxProvider({ children }: { children: ReactNode }) {
     else document.querySelector("section[aria-label=Packs]")?.scrollIntoView({ behavior: "smooth", block: "center" })
   }
 
-  const value = useMemo(() => ({ unread, show, reload }), [ unread, show, reload ])
+  const isIntroDue = !packs.isRead && !intro
+  const introPacks = intro?.packs ?? null
+  const value = useMemo(() => ({ unread, show, reload, isIntroDue, introPacks }), [ unread, show, reload, isIntroDue, introPacks ])
 
   return (
     <InboxContext value={value}>
@@ -259,6 +275,7 @@ export function InboxProvider({ children }: { children: ReactNode }) {
       <InboxSheet
         claiming={claiming}
         failed={failed}
+        isSecret={!packs.isRead}
         messages={messages}
         open={isOpen}
         packs={packs.packs}
