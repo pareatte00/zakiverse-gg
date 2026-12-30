@@ -167,7 +167,7 @@ export function NewPill({ className, isBig }: { className?: string, isBig?: bool
   )
 }
 
-/** What a copy of a card that is already at the top level paid. */
+/** What a copy of a card paid. */
 export function CoinPill({ coins, isBig }: { coins: number, isBig?: boolean }) {
   return (
     <span className={"pointer-events-none absolute inset-0 z-10 block"} style={{ containerType: "inline-size" }}>

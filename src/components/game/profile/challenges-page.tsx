@@ -13,7 +13,7 @@ import { useUser } from "@/components/provider/UserProvider"
 import { challengeClaim, challengeFindAll, type ChallengePayload } from "@/lib/api/db/api.challenge"
 import { profileFindChallenges, type ProfilePayload, type UpdateProfileRequest } from "@/lib/api/db/api.profile"
 import { Private } from "@/lib/const/const.url"
-import { isCombine, isFrame, putOn } from "@/lib/challenge"
+import { isCombine, isFrame, isStep, putOn } from "@/lib/challenge"
 import { useSetAnime } from "@/lib/hook/use-set-anime"
 import { getRemote, setRemote, useRemote } from "@/lib/hook/use-remote"
 import { cn } from "@/lib/utils"
@@ -116,7 +116,7 @@ export function ChallengesPage({ profile, isMine, goTo, onBack, onChange }: Chal
       player={profile}
       onClaim={isMine ? () => claim([ item ], item.code) : undefined}
       onSolve={isMine && isCombine(item) ? () => router.push(`${Private.Collection}?view=combine&set=${encodeURIComponent(item.code)}&from=profile`) : undefined}
-      onWear={isMine ? () => onChange(putOn(item)) : undefined}
+      onWear={isMine && !isStep(item) ? () => onChange(putOn(item)) : undefined}
     />
   )
   const animes = [ ...new Set(list.flatMap((item) => animeOf.get(item.code) ?? [])) ].sort()

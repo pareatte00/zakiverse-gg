@@ -16,7 +16,7 @@ import { ShowcaseBar, type Spots } from "@/components/game/profile/showcase-bar"
 import { useSteps } from "@/components/game/use-steps"
 import type { ChallengePayload } from "@/lib/api/db/api.challenge"
 import type { ArtPayload, CollectionCardPayload, CollectionPayload, ProfilePayload, UpdateProfileRequest } from "@/lib/api/db/api.profile"
-import { isCombine, isFrame } from "@/lib/challenge"
+import { isCombine, isFrame, isStep } from "@/lib/challenge"
 import { RARITIES } from "@/lib/const/const.rarity"
 import { useSetAnime } from "@/lib/hook/use-set-anime"
 import { type CosmeticKind, cosmeticOf, COSMETICS } from "@/lib/cosmetics"
@@ -144,7 +144,7 @@ export function EditPage({ profile, collection, challenges = NO_CHALLENGES, fail
 
   function choices(): Choice[] {
     if (tab === "title") {
-      return challenges.filter((item) => !isFrame(item) && isOfAnime(item.code) && has(item.label, search))
+      return challenges.filter((item) => !isFrame(item) && !isStep(item) && isOfAnime(item.code) && has(item.label, search))
         .map((item) => ({ code: item.code, image: item.icon, name: item.label, from: item.code, isOwned: item.is_earned, source: isCombine(item) ? "sets" as const : "challenges" as const }))
     }
 

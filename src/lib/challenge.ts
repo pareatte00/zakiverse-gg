@@ -5,6 +5,9 @@ import { cosmeticFrom, wearing } from "@/lib/cosmetics"
 /** Frames come with a card, and have no title. */
 export const isFrame = (challenge: Pick<ChallengePayload, "group">) => challenge.group === "Frames"
 
+/** Coins on the way to a whole pack. There is nothing of it to wear. */
+export const isStep = (challenge: Pick<ChallengePayload, "group">) => challenge.group === "Pack steps"
+
 /** Solved by combining cards on the Collection page. */
 export const isCombine = (challenge: Pick<ChallengePayload, "group">) => challenge.group === "Combine"
 

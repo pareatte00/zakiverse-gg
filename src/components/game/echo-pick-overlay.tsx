@@ -225,12 +225,14 @@ export function EchoPickOverlay({ echo, tickets, nextTicketAt, onPicked, onClose
   const won = result && chosen !== null ? faces[chosen] : null
   // The card shows its event by itself here.
   const picked = result && { ...enrichCard(result.card), event: null }
+  const coins = result?.card.coins_gained
+  const paid = coins ? `: +${coins} ${coins === 1 ? "coin" : "coins"}` : ""
   const extra = result?.card.is_new
     ? "New card!"
     : result?.card.level_up
-      ? `Level up to ${result.card.level_up.new_level}`
-      : result?.card.coins_gained
-        ? `Already at the top level: +${result.card.coins_gained} ${result.card.coins_gained === 1 ? "coin" : "coins"}`
+      ? `Level up to ${result.card.level_up.new_level}${paid}`
+      : coins
+        ? `Already at the top level${paid}`
         : null
 
   return (

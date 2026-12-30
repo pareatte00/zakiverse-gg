@@ -5,7 +5,7 @@ import { Picture } from "@/components/game/profile/art"
 import type { ChallengePayload } from "@/lib/api/db/api.challenge"
 import { Private } from "@/lib/const/const.url"
 import { cosmeticFrom } from "@/lib/cosmetics"
-import { didOf, putOn } from "@/lib/challenge"
+import { didOf, isStep, putOn } from "@/lib/challenge"
 import { updateMe } from "@/lib/me"
 import { motion } from "framer-motion"
 import Image from "next/image"
@@ -20,7 +20,8 @@ export function UnlockBanner({ earned, onDone }: { earned: ChallengePayload[], o
   const [ first ] = earned
   const isOne = earned.length === 1
   const prize = isOne ? cosmeticFrom(first.code) : undefined
-  const kind = first.group === "Frames" ? "New frame" : prize ? `New title and ${prize.kind}` : "New title"
+  const canWear = isOne && !isStep(first)
+  const kind = isStep(first) ? "Pack step" : first.group === "Frames" ? "New frame" : prize ? `New title and ${prize.kind}` : "New title"
 
   useEffect(() => {
     const id = setTimeout(onDone, SHOWN_MS)
@@ -29,7 +30,7 @@ export function UnlockBanner({ earned, onDone }: { earned: ChallengePayload[], o
   }, [ onDone ])
 
   function use() {
-    if (isOne) void updateMe(putOn(first))
+    if (canWear) void updateMe(putOn(first))
     else router.push(`${Private.Profile}?view=challenges`)
 
     onDone()
@@ -55,7 +56,7 @@ export function UnlockBanner({ earned, onDone }: { earned: ChallengePayload[], o
         <RewardAmount className={"mt-1 text-stone-200"} coin={earned.reduce((sum, item) => sum + item.coin, 0)} tickets={earned.reduce((sum, item) => sum + item.echo_ticket, 0)} />
       </span>
 
-      <button className={"glass-island h-11 shrink-0 px-5 text-[0.9375rem]/5 font-semibold text-stone-50 transition-[scale] active:scale-95"} type={"button"} onClick={use}>{isOne ? "Use" : "See"}</button>
+      <button className={"glass-island h-11 shrink-0 px-5 text-[0.9375rem]/5 font-semibold text-stone-50 transition-[scale] active:scale-95"} type={"button"} onClick={use}>{canWear ? "Use" : "See"}</button>
     </motion.div>
   )
 }
