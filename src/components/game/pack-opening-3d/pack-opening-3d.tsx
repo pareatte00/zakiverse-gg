@@ -5,6 +5,7 @@ import { EventParticles } from "@/components/game/event-effect"
 import { CardCover, CLIMBS_AFTER } from "@/components/game/pack-opening-3d/card-cover"
 import { landsAfter } from "@/components/game/pack-opening-3d/entrance"
 import { dispose, loadTextures, prepare } from "@/components/game/pack-opening-3d/load"
+import { Release } from "@/components/game/pack-opening-3d/release"
 import { sharpness, Sharpness } from "@/components/game/pack-opening-3d/sharpness"
 import { clampPeel, coverSize, type Hand, Stage, type Textures, visibleHeight, ZOOM } from "@/components/game/pack-opening-3d/stage"
 import { LevelLadder } from "@/components/game/pack-opening/level-ladder"
@@ -325,6 +326,7 @@ export function PackOpening3D({ pack, cards, nextCards, run, startWidth, onShown
             onCreated={({ gl }) => gl.domElement.addEventListener("webglcontextlost", handleLost)}
           >
             <Sharpness isReady={isReady} />
+            <Release />
 
             <Suspense fallback={null}>
               <Stage
