@@ -8,7 +8,7 @@ import { ClaimButton } from "@/components/game/claim-button"
 import { GameLoader } from "@/components/game/game-loader"
 import { GameIcon } from "@/components/game/game-icon"
 import { CollectionRail, type CollectionTab, type PackType } from "@/components/game/collection-rail"
-import { CARD_SHOWS, CARD_SORTS, COUNT_LINE, type CardShow, type CardSort, CollectionSortMenu, DEFAULT_CARD_SORT, OptionGroup, PACK_SHOWS, type PackShow } from "@/components/game/collection-sort"
+import { CARD_SHOWS, CARD_SORTS, COUNT_LINE, type CardShow, type CardSort, CollectionSortMenu, DEFAULT_CARD_SORT, OptionGroup, PACK_SHOWS, type PackShow, type Series } from "@/components/game/collection-sort"
 import type { CardEvent } from "@/components/game/event-effect"
 import { GameCard, type Rarity } from "@/components/game/game-card"
 import { LoadMore } from "@/components/game/load-more"
@@ -74,6 +74,9 @@ export function CollectionScreen({ picker, onCombine }: { picker?: CardPicker, o
   const [ sort, setSort ] = useState<CardSort>(DEFAULT_CARD_SORT)
   const [ show, setShow ] = useState<CardShow>("all")
   const [ cardEvent, setCardEvent ] = useState<CardEvent | null>(null)
+  /** For the cards and the packs alike. No event is in a series, so only one of the two is on. */
+  const [ series, setSeries ] = useState<Series | null>(null)
+  const poolId = series?.id
   const [ tagId, setTagId ] = useState<string | null>(null)
   const [ tagName, setTagName ] = useState<string | null>(null)
   const { search: onSearch } = useChallenges()
@@ -172,6 +175,7 @@ export function CollectionScreen({ picker, onCombine }: { picker?: CardPicker, o
     if (rarity) query.rarity = rarity
     if (tagId) query.tag_id = tagId
     if (animeId) query.anime_id = animeId
+    if (poolId) query.pool_id = poolId
     if (cardEvent) query.event = cardEvent
     if (isPicking) query.is_event = false
     if (shown !== "all") query.owned = shown === "owned"
@@ -201,7 +205,7 @@ export function CollectionScreen({ picker, onCombine }: { picker?: CardPicker, o
     setCardsLoading(false)
 
     return true
-  }, [ animeId, cardEvent, cardSearch, isPicking, rarity, shown, sort, tagId ])
+  }, [ animeId, cardEvent, cardSearch, isPicking, poolId, rarity, shown, sort, tagId ])
 
   // ── Refetch cards when filters change ──
   useEffect(() => {
@@ -252,6 +256,7 @@ export function CollectionScreen({ picker, onCombine }: { picker?: CardPicker, o
       event:     packEvent ?? undefined,
       is_event:  packType ? packType === "event" : undefined,
       is_open:   packShow === "open" || undefined,
+      pool_id:   poolId,
     })
 
     if (fetchId !== latestPackFetch.current) return true
@@ -269,7 +274,7 @@ export function CollectionScreen({ picker, onCombine }: { picker?: CardPicker, o
     setPacksLoading(false)
 
     return true
-  }, [ debouncedPackSearch, packEvent, packShow, packType ])
+  }, [ debouncedPackSearch, packEvent, packShow, packType, poolId ])
 
   // ── Refetch packs when search changes ──
   useEffect(() => {
@@ -340,11 +345,30 @@ export function CollectionScreen({ picker, onCombine }: { picker?: CardPicker, o
     // Tapping the chosen kind again shows every pack.
     setPackType((current) => current === type ? null : type)
     setPackEvent(null)
+    if (type === "event") setSeries(null)
+  }
+
+  function handleSeriesChange(next: Series | null) {
+    setSeries(next)
+    if (!next) return
+
+    setCardEvent(null)
+    setPackEvent(null)
+    setPackType("normal")
+  }
+
+  function handleCardEventChange(event: CardEvent | null) {
+    setCardEvent(event)
+    if (event) setSeries(null)
   }
 
   function handlePackEventChange(event: CardEvent | null) {
     setPackEvent(event)
-    if (event) setPackType("event")
+
+    if (event) {
+      setPackType("event")
+      setSeries(null)
+    }
   }
 
   // ── Show rarity sidebar when: cards tab OR pack detail view ──
@@ -505,7 +529,8 @@ export function CollectionScreen({ picker, onCombine }: { picker?: CardPicker, o
               <CollectionSortMenu
                 changed={sort !== DEFAULT_CARD_SORT || (!picker && show !== "all")}
                 event={cardEvent}
-                onEventChange={picker ? undefined : setCardEvent}
+                series={{ value: series, onChange: handleSeriesChange }}
+                onEventChange={picker ? undefined : handleCardEventChange}
               >
                 {!picker && <OptionGroup label={"Show"} options={CARD_SHOWS} value={show} onChange={setShow} />}
                 <OptionGroup label={"Sort by"} options={CARD_SORTS} value={sort} onChange={setSort} />
@@ -527,6 +552,7 @@ export function CollectionScreen({ picker, onCombine }: { picker?: CardPicker, o
 
             {!cardsLoading && cardTotal > 0 && (
               <p className={COUNT_LINE}>
+                {series && `Series ${series.letter} · `}
                 {picker ? `${cardTotal} ${cardTotal === 1 ? "card" : "cards"}` : show === "all" ? `${ownedTotal} of ${cardTotal} owned` : `${cardTotal} ${show}`}
               </p>
             )}
@@ -588,13 +614,13 @@ export function CollectionScreen({ picker, onCombine }: { picker?: CardPicker, o
                   <div className={"sticky top-[calc(5.75rem+var(--safe-top))] z-20 flex items-center gap-2"}>
                     <GlassSearch placeholder={"Packs"} value={packSearch} onChange={setPackSearch} />
 
-                    <CollectionSortMenu changed={packShow !== "all"} event={packEvent} onEventChange={handlePackEventChange}>
+                    <CollectionSortMenu changed={packShow !== "all"} event={packEvent} series={{ value: series, onChange: handleSeriesChange }} onEventChange={handlePackEventChange}>
                       <OptionGroup label={"Show"} options={PACK_SHOWS} value={packShow} onChange={setPackShow} />
                     </CollectionSortMenu>
                   </div>
 
                   {!packsLoading && packTotal > 0 && (
-                    <p className={COUNT_LINE}>{`${packTotal} ${packTotal === 1 ? "pack" : "packs"}`}</p>
+                    <p className={COUNT_LINE}>{`${series ? `Series ${series.letter} · ` : ""}${packTotal} ${packTotal === 1 ? "pack" : "packs"}`}</p>
                   )}
 
                   {/* Pack grid */}

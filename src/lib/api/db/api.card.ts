@@ -49,6 +49,8 @@ export interface CardFindAllQuery extends PaginationQuery {
   rarity?:         Rarity
   tag_id?:         string
   anime_id?:       string
+  /** The cards in the packs of this pool. Player list only. */
+  pool_id?:        string
   /** true for cards the player has, false for the missing ones. Player list only. */
   owned?:          boolean
   /** Player list only. */

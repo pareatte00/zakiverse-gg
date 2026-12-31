@@ -1,6 +1,7 @@
 "use client"
 
 import { GameIcon } from "@/components/game/game-icon"
+import { seriesOf, SeriesTile } from "@/components/game/series-tile"
 import { type CardEvent, EVENTS } from "@/components/game/event-effect"
 import {
   DropdownMenu,
@@ -14,6 +15,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import type { CardSortField, CardSortOrder } from "@/lib/api/db/api.card"
 import { packFindAll } from "@/lib/api/db/api.pack"
+import { packPoolFindActiveBanners } from "@/lib/api/db/api.pack-pool"
 import { useRemote } from "@/lib/hook/use-remote"
 import { cn } from "@/lib/utils"
 import Image from "next/image"
@@ -88,11 +90,24 @@ interface AnimeFilter {
   onChange: (anime: string | null) => void
 }
 
+/** The pool of a series. */
+export interface Series {
+  id:     string
+  letter: string
+}
+
+interface SeriesFilter {
+  value:    Series | null
+  onChange: (series: Series | null) => void
+}
+
 interface CollectionSortMenuProps {
   /** The option groups above the events. */
   children?:      React.ReactNode
   /** Leave out for things that have no anime. */
   anime?:         AnimeFilter
+  /** Leave out for things that are in no series. */
+  series?:        SeriesFilter
   event?:         CardEvent | null
   /** Leave out for things that have no event. */
   onEventChange?: (event: CardEvent | null) => void
@@ -100,10 +115,17 @@ interface CollectionSortMenuProps {
   changed?:       boolean
 }
 
-export function CollectionSortMenu({ children, anime, event = null, onEventChange, changed }: CollectionSortMenuProps) {
+export function CollectionSortMenu({ children, anime, series, event = null, onEventChange, changed }: CollectionSortMenuProps) {
   // Only events that have opened, so the list does not give away what is coming.
   const { data: packs } = useRemote("event-packs", () => packFindAll({ page: 1, page_size: 100, is_event: true }))
   const events = (Object.keys(EVENTS) as CardEvent[]).filter((key) => packs?.some((pack) => pack.event === key))
+  const { data: pools } = useRemote("series", () => packPoolFindActiveBanners())
+  const allSeries = (pools ?? []).flatMap((pool): Series[] => {
+    const letter = seriesOf(pool.name)
+
+    return letter ? [ { id: pool.id, letter } ] : []
+  }).sort((a, b) => a.letter.localeCompare(b.letter))
+  const hasSeries = !!series && allSeries.length > 1
   const hasEvents = !!onEventChange && events.length > 0
   const hasAnime = !!anime && anime.options.length > 0
 
@@ -114,11 +136,35 @@ export function CollectionSortMenu({ children, anime, event = null, onEventChang
         className={"glass-island relative flex h-12 w-12 shrink-0 items-center justify-center text-stone-200 outline-none transition-[scale] duration-200 active:scale-95 focus-visible:ring-2 focus-visible:ring-amber-400/60"}
       >
         <GameIcon name={"sort"} size={24} />
-        {(changed || event !== null || !!anime?.value) && <span className={"absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-amber-400"} />}
+        {(changed || event !== null || !!anime?.value || !!series?.value) && <span className={"absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-amber-400"} />}
       </DropdownMenuTrigger>
 
       <DropdownMenuContent align={"end"} className={"glass-panel w-80 max-w-[calc(100vw-2rem)] p-1.5 [&>[role=separator]:last-child]:hidden"} sideOffset={8}>
         {children}
+        {hasSeries && <DropdownMenuLabel className={LABEL}>Series</DropdownMenuLabel>}
+
+        {hasSeries && (
+          <div className={"mb-1.5 flex flex-wrap gap-1 px-1"}>
+            {allSeries.map((item) => {
+              const isChosen = series.value?.id === item.id
+
+              return (
+                // Tapping the chosen series again clears it.
+                <DropdownMenuCheckboxItem
+                  aria-label={`Series ${item.letter}`}
+                  checked={isChosen}
+                  className={"size-12 justify-center rounded-2xl p-0 ring-inset focus:bg-white/10 data-[state=checked]:bg-amber-400/15 data-[state=checked]:ring-2 data-[state=checked]:ring-amber-300 [&>span:first-child]:hidden"}
+                  key={item.id}
+                  onCheckedChange={(checked) => series.onChange(checked ? item : null)}
+                >
+                  <SeriesTile series={item.letter} />
+                </DropdownMenuCheckboxItem>
+              )
+            })}
+          </div>
+        )}
+
+        {hasSeries && hasEvents && <DropdownMenuSeparator className={"bg-white/10"} />}
         {hasEvents && <DropdownMenuLabel className={LABEL}>Event</DropdownMenuLabel>}
 
         {hasEvents && (

@@ -75,11 +75,11 @@ export interface PackFindAllQuery {
   is_event?: boolean
   /** Only packs that can be opened now. Player list only. */
   is_open?:  boolean
+  pool_id?:  string
 }
 
 export interface PackAdminFindAllQuery extends PackFindAllQuery {
   unassigned?: boolean
-  pool_id?:    string
 }
 
 export interface LevelUpPayload {
