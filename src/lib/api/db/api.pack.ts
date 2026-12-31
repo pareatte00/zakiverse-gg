@@ -37,6 +37,10 @@ export interface PackCardPayload {
 }
 
 export interface PackPayload {
+  /** Whether players have been told that it is open. */
+  is_announced?:  boolean
+  /** The pool it is in, only for the new packs of a message. */
+  pool_name?:     string | null
   id:             string
   code:           string
   name:           string

@@ -4,8 +4,10 @@ import { EventIcon } from "@/components/game/event-icon"
 import { EventStage } from "@/components/game/inbox/event-stage"
 import { DropTitle, Glow, inHand, SPRING, Still } from "@/components/game/inbox/drops"
 import { ClaimButton } from "@/components/game/claim-button"
+import { SeriesTile, seriesOf } from "@/components/game/series-tile"
 import type { PackPayload } from "@/lib/api/db/api.pack"
 import { useQuiet } from "@/lib/hook/use-quiet"
+import { cn } from "@/lib/utils"
 import { AnimatePresence, motion, MotionConfig } from "framer-motion"
 import { useEffect, useMemo, useRef, useState } from "react"
 
@@ -64,6 +66,19 @@ function placeOf(index: number, step: number, total: number, stage: Stage, isEve
   return { ...endOf(index, total, stage), rotateY: 0, scale: stage.small / stage.big, opacity: step >= total ? 1 : 0.25 }
 }
 
+const letterOf = (pack: PackPayload) => pack.event ? null : seriesOf(pack.pool_name ?? "")
+
+/** The packs of an event first, then every series in order, then the ones without a series. */
+function partsOf(packs: PackPayload[]) {
+  const letters = [ ...new Set(packs.map(letterOf).filter((letter) => letter !== null)) ].sort()
+
+  return [
+    packs.filter((pack) => pack.event),
+    ...letters.map((letter) => packs.filter((pack) => letterOf(pack) === letter)),
+    packs.filter((pack) => !pack.event && letterOf(pack) === null),
+  ].filter((part) => part.length > 0)
+}
+
 interface PackIntroProps {
   packs:      PackPayload[]
   /** Covers the screen at once, so nothing behind it gives the packs away. */
@@ -74,15 +89,32 @@ interface PackIntroProps {
   onSkip:     (isEarly: boolean) => void
 }
 
-/** Shows every new pack, one for each tap, and then all of them together. Those of an event come first, in a part of their own. */
+function SkipButton({ children, className, onSkip }: { children: string, className?: string, onSkip: () => void }) {
+  return (
+    <button
+      className={cn("glass-island h-11 shrink-0 px-5 text-[0.9375rem]/5 font-semibold text-stone-50 transition-[scale] active:scale-95", className)}
+      type={"button"}
+      onClick={(e) => {
+        e.stopPropagation()
+        onSkip()
+      }}
+    >
+      {children}
+    </button>
+  )
+}
+
+/** Shows every new pack, one for each tap, and then all of them together. Every series has a part of its own, after the one of the events. */
 export function PackIntro({ packs: all, isInstant = false, onClose, onSkip }: PackIntroProps) {
   const dialogRef = useRef<HTMLDivElement>(null)
-  const [ parts ] = useState(() => [ all.filter((pack) => pack.event), all.filter((pack) => !pack.event) ].filter((part) => part.length > 0))
+  const [ parts ] = useState(() => partsOf(all))
   const [ part, setPart ] = useState(0)
   const [ step, setStep ] = useState(-1)
   const packs = parts[part]
   const total = packs.length
-  const waiting = parts[part + 1]?.length ?? 0
+  const following = parts[part + 1]
+  const followingLetter = following && letterOf(following[0])
+  const letter = letterOf(packs[0])
   const stage = useMemo(() => measure(total), [ total ])
   // One pack has nothing to gather afterwards.
   const isDone = step >= total || (total === 1 && step === 0)
@@ -110,7 +142,7 @@ export function PackIntro({ packs: all, isInstant = false, onClose, onSkip }: Pa
 
   function next() {
     if (!isDone) setStep(step + 1)
-    else if (waiting === 0) onClose()
+    else if (!following) onClose()
     else {
       setPart(part + 1)
       setStep(-1)
@@ -149,7 +181,7 @@ export function PackIntro({ packs: all, isInstant = false, onClose, onSkip }: Pa
         </AnimatePresence>
 
         <motion.div
-          animate={{ opacity: isDone || event ? 1 : 0, y: isDone || event ? 0 : -24 }}
+          animate={{ opacity: isDone || event || letter ? 1 : 0, y: isDone || event || letter ? 0 : -24 }}
           className={"absolute inset-x-0 top-[calc(5dvh+var(--safe-top))]"}
           initial={{ opacity: 0, y: -24 }}
           key={`title-${part}`}
@@ -161,7 +193,18 @@ export function PackIntro({ packs: all, isInstant = false, onClose, onSkip }: Pa
             </span>
           )}
 
-          <DropTitle className={"text-4xl"} count={total} isEvent={!!event} />
+          {letter
+            ? (
+              <span className={"flex items-center justify-center gap-3"}>
+                <SeriesTile className={"h-12 w-12 rounded-2xl text-3xl"} series={letter} />
+
+                <span>
+                  <span className={"block text-2xl font-bold text-stone-50"}>{`Series ${letter}`}</span>
+                  <span className={"block text-[0.9375rem]/5 font-semibold text-amber-300"}>{`${total} new ${total > 1 ? "packs" : "pack"}`}</span>
+                </span>
+              </span>
+            )
+            : <DropTitle className={"text-4xl"} count={total} isEvent={!!event} />}
         </motion.div>
 
         <AnimatePresence>
@@ -190,35 +233,32 @@ export function PackIntro({ packs: all, isInstant = false, onClose, onSkip }: Pa
           <AnimatePresence initial={false} mode={"wait"}>
             {isDone
               ? (
-                <motion.div animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} initial={{ opacity: 0, y: 24 }} key={`done-${part}`} transition={SPRING}>
+                <motion.div animate={{ opacity: 1, y: 0 }} className={"flex items-center gap-3"} exit={{ opacity: 0 }} initial={{ opacity: 0, y: 24 }} key={`done-${part}`} transition={SPRING}>
                   <ClaimButton
                     claiming={false}
-                    className={"h-13 w-full text-[1.0625rem]/5.5"}
+                    className={"h-13 min-w-0 flex-1 text-[1.0625rem]/5.5"}
                     onClick={(e) => {
                       e.stopPropagation()
                       next()
                     }}
-                  >{waiting > 0 ? `Next: ${waiting} new ${waiting > 1 ? "packs" : "pack"}` : total > 1 ? "See packs" : "See pack"}
+                  >{following ? `Next: ${followingLetter ? `Series ${followingLetter}` : "New packs"}` : total > 1 ? "See packs" : "See pack"}
                   </ClaimButton>
+
+                  {following && <SkipButton onSkip={() => onSkip(isEarly)}>Skip all</SkipButton>}
                 </motion.div>
               )
               : (
-                <motion.div animate={{ opacity: step < 0 ? 0 : 1 }} className={"flex h-13 items-center gap-4"} exit={{ opacity: 0 }} initial={{ opacity: 0 }} key={`steps-${part}`} transition={{ duration: 0.15 }}>
-                  <p aria-live={"polite"} className={"min-w-0 flex-1"}>
+                <motion.div animate={{ opacity: step < 0 ? 0 : 1 }} className={"space-y-3"} exit={{ opacity: 0 }} initial={{ opacity: 0 }} key={`steps-${part}`} transition={{ duration: 0.15 }}>
+                  <p aria-live={"polite"} className={"text-center"}>
                     <span className={"line-clamp-2 text-lg font-semibold leading-tight text-stone-50"}>{shown.name}</span>
                     <span className={"block text-[0.8125rem]/4.5 tabular-nums text-stone-300"}>{`${Math.max(step, 0) + 1} of ${total}`}</span>
                   </p>
 
-                  <button
-                    className={"glass-island h-11 shrink-0 px-6 text-[0.9375rem]/5 font-semibold text-stone-50 transition-[scale] active:scale-95"}
-                    type={"button"}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      onSkip(isEarly)
-                    }}
-                  >
-                    Skip
-                  </button>
+                  {/* To all packs of this part, or out of the whole intro */}
+                  <div className={"flex gap-3"}>
+                    <SkipButton className={"flex-1"} onSkip={() => setStep(total)}>Skip</SkipButton>
+                    <SkipButton className={"flex-1"} onSkip={() => onSkip(isEarly)}>Skip all</SkipButton>
+                  </div>
                 </motion.div>
               )}
           </AnimatePresence>

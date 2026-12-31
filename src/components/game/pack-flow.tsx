@@ -1,13 +1,18 @@
 "use client"
 
 import { PackCard } from "@/components/game/pack-card"
+import { PackFlip } from "@/components/game/pack-flip"
 import type { PackArt } from "@/lib/api/db/api.pack"
-import { useReducedMotion } from "framer-motion"
+import { motion, type MotionValue, useReducedMotion } from "framer-motion"
 import { type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react"
 
 interface PackFlowProps<T extends PackArt> {
   packs:     T[]
   width:     number
+  /** How much of the packs at the sides shows, 1 without it. */
+  beside?:   MotionValue<number>
+  /** The series they belong to, and the ids of the packs that still are a secret. */
+  flip?:     { series: string, secrets: string[] }
   /** Something covers them, so the pack in the middle stands still. */
   isPaused?: boolean
   /** The pack in the middle has changed. */
@@ -24,7 +29,7 @@ const GLIDE_MS = 260
 const DRAWN = 2.5
 
 /** Packs you swipe through: the middle one is big, the ones beside it turn away, a little higher to stay clear of the corners below. */
-export function PackFlow<T extends PackArt>({ packs, width, isPaused, onChange, onSelect }: PackFlowProps<T>) {
+export function PackFlow<T extends PackArt>({ packs, width, beside, flip, isPaused, onChange, onSelect }: PackFlowProps<T>) {
   const ref = useRef<HTMLDivElement>(null)
   const [ at, setAt ] = useState(0)
   const middle = useRef(0)
@@ -150,11 +155,11 @@ export function PackFlow<T extends PackArt>({ packs, width, isPaused, onChange, 
       onPointerUp={handleEnd}
     >
       {packs.map((pack, i) => (
-        <button
-          aria-label={i === at ? `Open ${pack.name}` : `Show ${pack.name}`}
+        <motion.button
+          aria-label={flip?.secrets.includes(pack.id) ? "New pack" : i === at ? `Open ${pack.name}` : `Show ${pack.name}`}
           className={"relative shrink-0 cursor-[inherit] snap-center"}
           key={pack.id}
-          style={{ width }}
+          style={{ width, opacity: i === at ? 1 : beside ?? 1 }}
           type={"button"}
           onClick={() => {
             if (i === at) onSelect(pack)
@@ -162,9 +167,15 @@ export function PackFlow<T extends PackArt>({ packs, width, isPaused, onChange, 
           }}
         >
           <span className={"block"}>
-            <PackCard pack={pack} tiltEnabled={i === at && !isPaused} />
+            {flip
+              ? (
+                <PackFlip isSecret={flip.secrets.includes(pack.id)} order={Math.abs(i - at)} series={flip.series}>
+                  <PackCard pack={pack} tiltEnabled={i === at && !isPaused && !flip.secrets.includes(pack.id)} />
+                </PackFlip>
+              )
+              : <PackCard pack={pack} tiltEnabled={i === at && !isPaused} />}
           </span>
-        </button>
+        </motion.button>
       ))}
     </div>
   )

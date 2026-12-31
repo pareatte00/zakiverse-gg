@@ -8,20 +8,23 @@ import { hasWebGL, LazyPackOpening3D, preparePack, reportLostOpening, watchOpeni
 import { PackOpeningOverlay } from "@/components/game/pack-opening/pack-opening-overlay"
 import type { EnrichedPulledCard } from "@/components/game/pack-opening/use-pack-opening"
 import { usePackOpening } from "@/components/game/pack-opening/use-pack-opening"
-import { PackFlow } from "@/components/game/pack-flow"
 import { EventIcon } from "@/components/game/event-icon"
 import { type CardEvent, EVENTS } from "@/components/game/event-effect"
+import { SeriesDeck } from "@/components/game/series-deck"
+import { SeriesPanel } from "@/components/game/series-panel"
+import { SeriesTile, seriesOf } from "@/components/game/series-tile"
 import { useInbox } from "@/components/provider/InboxProvider"
 import { useChallenges } from "@/components/provider/ChallengeProvider"
 import type { PackPayload } from "@/lib/api/db/api.pack"
 import { packFindOneById } from "@/lib/api/db/api.pack"
 import type { PackPoolPackItem, PackPoolPayload } from "@/lib/api/db/api.pack-pool"
 import { packPoolFindActiveBanners } from "@/lib/api/db/api.pack-pool"
-import { useQuiet } from "@/lib/hook/use-quiet"
+import { useMayInterrupt, useQuiet } from "@/lib/hook/use-quiet"
 import { useSwipeCode } from "@/lib/hook/use-swipe-code"
 import { useGameSound } from "@/lib/hook/use-game-sound"
 import { timeLeft } from "@/lib/time-left"
 import { cn } from "@/lib/utils"
+import Image from "next/image"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 
 const MAX_WIDTH = 270
@@ -35,6 +38,11 @@ const DASH_GAP = 6
 const DASH_STEP = 16
 /** The dashes above the pack, with the gap under them. */
 const DASHES_HEIGHT = 20
+/** Kept free under the pack on a low screen, so the next series is not all behind the bottom bar. */
+const NEXT_HEIGHT = 48
+/** The same above the pack, unless that makes it too small. */
+const ABOVE_HEIGHT = 40
+const MIN_WITH_ABOVE = 130
 /** How much taller than wide a pack is, with room to tilt. */
 const PACK_SHAPE = 2
 /** As big as fits, so the page never has to scroll. */
@@ -46,6 +54,21 @@ const REFRESH_MS = 15_000
 const MAX_UNTOLD = 4
 /** After this many packs without it, the device cannot do 3D. */
 const MAX_FAILURES = 2
+/** Which packs were turned over is kept on the device. */
+const TURNED_KEY = "packs-turned"
+/** So long after a series has come, its new packs turn over. */
+const TURN_AFTER_MS = 550
+const ignore = () => {}
+const NONE: string[] = []
+
+function readTurnedOver(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(TURNED_KEY) ?? "{}") as Record<string, string>
+  }
+  catch {
+    return {}
+  }
+}
 
 /** A pack that can be opened now, and what its pool says about it. */
 interface ShelfPack extends PackPoolPackItem {
@@ -55,6 +78,8 @@ interface ShelfPack extends PackPoolPackItem {
   nextAt:  string | null
   closeAt: string | null
   isDaily: boolean
+  /** The letter of its series, null outside of one. */
+  series:  string | null
 }
 
 const earliest = (...dates: Array<string | null>) => dates.filter((date) => date !== null).sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null
@@ -67,6 +92,7 @@ const toShelf = (pool: PackPoolPayload): ShelfPack[] => {
     nextAt,
     closeAt: pool.close_at,
     isDaily: pool.rotation_type === "daily",
+    series:  seriesOf(pool.name),
   }))
 }
 const day = (date: string) => new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric" })
@@ -82,18 +108,51 @@ function plan({ closeAt, endsAt, nextAt }: ShelfPack) {
   return `New packs ${when(endsAt)}${closeAt && nextAt ? `, until ${day(closeAt)}` : ""}`
 }
 
-/** What this pack is, and how long it stays. Always as high as a name of two lines, so the packs sit in the same place on both tabs. */
-function ShelfHeader({ pack }: { pack: ShelfPack }) {
+interface ShelfHeaderProps {
+  pack:     ShelfPack
+  /** All series to go through, in order. */
+  series:   Array<string | null>
+  /** To the next series, for who cannot swipe. */
+  onNext:   () => void
+  /** Not turned over yet, so its name stays a secret too. */
+  isSecret: boolean
+  /** Shows what is in the series. */
+  onInfo?:  () => void
+}
+
+/** What this pack is, and how long it stays. The name is never more than one line. */
+function ShelfHeader({ pack, series, isSecret, onNext, onInfo }: ShelfHeaderProps) {
+  const letter = pack.event ? null : pack.series
+
   return (
-    <div className={"mx-4 mt-1 flex h-15.5 shrink-0 items-center gap-3"}>
-      <EventIcon event={pack.event} size={36} />
+    <div className={"relative mx-4 mt-1 flex h-15.5 shrink-0 items-center gap-2.5"}>
+      {!letter && <EventIcon event={pack.event} size={36} />}
+
+      {letter && series.length > 1 && (
+        <>
+          <span aria-hidden className={"-mr-1 flex shrink-0 flex-col gap-1"}>
+            {series.map((item) => <span className={cn("w-1 rounded-full transition-[height,background-color] duration-300", item === letter ? "h-3.5 bg-white" : "h-1.5 bg-white/35")} key={item} />)}
+          </span>
+
+          <button className={"sr-only"} type={"button"} onClick={onNext}>Show the next series</button>
+        </>
+      )}
+
+      {letter && <SeriesTile series={letter} />}
 
       <div className={"min-w-0 flex-1"}>
-        <h2 className={"line-clamp-2 text-[1.0625rem]/5.5 font-semibold text-stone-50"}>{pack.name}</h2>
+        <h2 className={"truncate text-[1.0625rem]/5.5 font-semibold text-stone-50"}>{isSecret ? "Today's packs" : pack.name}</h2>
         <p className={"text-[0.8125rem]/4.5 font-medium text-stone-300"}>{plan(pack)}</p>
       </div>
 
       {pack.endsAt && <TimeLeft endsAt={pack.endsAt} event={pack.event} />}
+
+      {letter && onInfo && (
+        // The whole row is the button, not only its icon
+        <button aria-label={`Packs in Series ${letter}`} className={"group -ml-2 -mr-1.5 flex size-11 shrink-0 items-center justify-center rounded-full after:absolute after:-inset-x-2 after:inset-y-0"} type={"button"} onClick={onInfo}>
+          <Image alt={""} className={"transition-[scale] duration-150 group-active:scale-85"} draggable={false} height={32} src={"/nav/info.svg"} width={32} />
+        </button>
+      )}
     </div>
   )
 }
@@ -107,7 +166,7 @@ function Dashes({ at, count }: { at: number, count: number }) {
   const fromMore = (i: number) => Math.min(first > 0 ? i - first : Infinity, last < count - 1 ? last - i : Infinity)
 
   return (
-    <div aria-label={`Pack ${at + 1} of ${count}`} className={"mx-auto mb-4 h-1 shrink-0 overflow-hidden"} role={"status"} style={{ width: (shown + 1) * DASH_STEP - DASH_GAP }}>
+    <div aria-label={`Pack ${at + 1} of ${count}`} className={"mx-auto h-1 shrink-0 overflow-hidden"} role={"status"} style={{ width: (shown + 1) * DASH_STEP - DASH_GAP }}>
       <div className={"flex h-full transition-transform duration-300 ease-out motion-reduce:transition-none"} style={{ gap: DASH_GAP, transform: `translateX(${-first * DASH_STEP}px)` }}>
         {count > 1 && Array.from({ length: count }, (_, i) => (
           <span
@@ -134,7 +193,7 @@ function TimeLeft({ endsAt, event }: { endsAt: string, event: CardEvent | null }
   return (
     <span
       aria-label={`${timeLeft(endsAt)} left`}
-      className={"inline-flex h-7 shrink-0 items-center rounded-full bg-black/45 px-3 text-[0.8125rem]/4.5 font-semibold tabular-nums text-stone-50"}
+      className={"inline-flex h-7 shrink-0 items-center rounded-full bg-black/45 px-2.5 text-[0.8125rem]/4.5 font-semibold tabular-nums text-stone-50"}
       style={{ boxShadow: `inset 0 0 0 1px ${event ? EVENTS[event].color : "#a8a29e"}88` }}
     >
       {timeLeft(endsAt)}
@@ -144,19 +203,23 @@ function TimeLeft({ endsAt, event }: { endsAt: string, event: CardEvent | null }
 
 /** Every pack that can be opened now, events and normal ones apart, with the opening itself. */
 export function PackShelf() {
-  const [ packWidth, setPackWidth ] = useState<number | null>(null)
-  const measure = useCallback((stage: HTMLDivElement | null) => {
-    if (!stage) return
+  const [ stage, setStage ] = useState<{ width: number, height: number } | null>(null)
+  const measure = useCallback((box: HTMLDivElement | null) => {
+    if (!box) return
 
-    const observer = new ResizeObserver(([ entry ]) => setPackWidth(fitWidth(entry.contentRect)))
+    const observer = new ResizeObserver(([ entry ]) => setStage({ width: entry.contentRect.width, height: entry.contentRect.height }))
 
-    observer.observe(stage)
+    observer.observe(box)
 
     return () => observer.disconnect()
   }, [])
   const [ packs, setPacks ] = useState<ShelfPack[]>([])
   const [ showEvents, setShowEvents ] = useState(false)
-  const [ at, setAt ] = useState(0)
+  /** Which pack is in the middle, for the events and every turn of the series. */
+  const [ places, setPlaces ] = useState<Record<string, number>>({})
+  /** Goes on past the last series, which is followed by the first. */
+  const [ turn, setTurn ] = useState(0)
+  const [ seriesOpen, setSeriesOpen ] = useState(false)
   const [ loading, setLoading ] = useState(true)
   const initialized = useRef(false)
   const { state, startRevealing, tapReveal, close } = usePackOpening()
@@ -170,6 +233,7 @@ export function PackShelf() {
   const [ next, setNext ] = useState<ShelfPack[] | null>(null)
   const untold = useRef(0)
   const shownIntro = useRef<PackPayload[] | null>(null)
+  const mayInterrupt = useMayInterrupt()
   const { countTo, seeOf, unlock } = useChallenges()
   const handleInfo = useCallback(async (pack: PackPayload) => {
     seeOf("fine_print", 3, pack.id)
@@ -213,7 +277,7 @@ export function PackShelf() {
   }, [ checkInbox ])
 
   // The next packs come by themselves, but never under a pack that is being opened.
-  const isBusy = !!inspectPack || !!opening || infoOpen || state.phase !== "idle"
+  const isBusy = !!inspectPack || !!opening || infoOpen || seriesOpen || state.phase !== "idle"
 
   useEffect(() => {
     if (isBusy || !packs.some((pack) => pack.endsAt)) return
@@ -228,7 +292,7 @@ export function PackShelf() {
       const list = response.payload.flatMap(toShelf)
       // Their intro comes first, so it has to be known before they are shown. The server opens them a moment before it tells.
       const told = (await checkInbox())?.flatMap((message) => message.packs) ?? []
-      const isUntold = list.some((pack) => ![ ...packs, ...told ].some((known) => known.id === pack.id))
+      const isUntold = list.some((pack) => !pack.is_announced && ![ ...packs, ...told ].some((known) => known.id === pack.id))
 
       if (isUntold && untold.current++ < MAX_UNTOLD) return
 
@@ -263,8 +327,74 @@ export function PackShelf() {
     setNext(null)
   }, [ next, isIntroDue, isBusy ])
 
-  const shown = useMemo(() => packs.filter((pack) => !!pack.event === showEvents), [ packs, showEvents ])
-  const pack = shown[at] ?? shown[0]
+  const allSeries = useMemo(() => [ ...new Set(packs.filter((pack) => !pack.event).map((pack) => pack.series)) ], [ packs ])
+  const series = allSeries.length > 0 ? allSeries[(turn % allSeries.length + allSeries.length) % allSeries.length] : null
+  const shown = useMemo(() => packs.filter((pack) => !!pack.event === showEvents && (showEvents || pack.series === series)), [ packs, series, showEvents ])
+  const canSwipe = !showEvents && allSeries.length > 1
+  const hasAbove = canSwipe && !!stage && (stage.height - DASHES_HEIGHT - NEXT_HEIGHT - ABOVE_HEIGHT) / PACK_SHAPE >= MIN_WITH_ABOVE
+  const packWidth = stage && fitWidth({ width: stage.width, height: stage.height - (canSwipe ? NEXT_HEIGHT : 0) - (hasAbove ? ABOVE_HEIGHT : 0) })
+  /** The packs this player has seen since they came, with the time they leave. Null until it is known. */
+  const [ turnedOver, setTurnedOver ] = useState<Record<string, string> | null>(null)
+
+  useEffect(() => {
+    setTurnedOver(readTurnedOver())
+  }, [])
+
+  /** The ids of the packs in a series that have not turned over since they came. */
+  const secretsOf = useCallback((letter: string | null) => letter
+    ? packs.filter((item) => !item.event && item.series === letter && item.isDaily && item.nextAt && turnedOver?.[item.id] !== item.nextAt).map((item) => item.id)
+    : [], [ packs, turnedOver ])
+  /** From now on these are no secret, until they leave and come back. */
+  const turnOver = useCallback((ids: string[]) => setTurnedOver((all) => {
+    // The ones that left long ago are forgotten
+    const kept = Object.entries(all ?? {}).filter(([ , round ]) => Date.parse(round) > Date.now() - DAY_MS)
+    const added = packs.flatMap((item) => ids.includes(item.id) && item.nextAt ? [ [ item.id, item.nextAt ] ] : [])
+    const known = Object.fromEntries([ ...kept, ...added ]) as Record<string, string>
+
+    localStorage.setItem(TURNED_KEY, JSON.stringify(known))
+
+    return known
+  }), [ packs ])
+
+  // The intro has shown these already.
+  useEffect(() => {
+    if (introPacks) turnOver(introPacks.map((item) => item.id))
+  }, [ introPacks, turnOver ])
+
+  const rows = useMemo(() => (canSwipe ? allSeries : [ showEvents ? null : series ]).map((letter) => ({
+    series:  letter,
+    secrets: secretsOf(letter),
+    packs:   canSwipe ? packs.filter((item) => !item.event && item.series === letter) : shown,
+  })), [ allSeries, canSwipe, packs, secretsOf, series, showEvents, shown ])
+  const secrets = rows.find((row) => row.series === series)?.secrets ?? NONE
+  const isWaiting = secrets.length > 0
+  const isQuiet = !!turnedOver && mayInterrupt && !isBusy && !isIntroDue && !introPacks
+
+  // The packs of a series turn over a moment after it has come to its place, and only when nothing is in front of them.
+  useEffect(() => {
+    if (!isWaiting || !isQuiet) return
+
+    const id = setInterval(() => {
+      if (document.hidden || document.querySelector("[role=dialog]")) return
+
+      turnOver(secrets)
+      play("card-appear")
+    }, TURN_AFTER_MS)
+
+    return () => clearInterval(id)
+  }, [ isQuiet, isWaiting, play, secrets, turnOver ])
+
+  const place = showEvents ? "events" : String(canSwipe ? turn : 0)
+  const pack = shown[places[place] ?? 0] ?? shown[0]
+  const handlePlace = useCallback((slot: number, at: number) => setPlaces((all) => {
+    const key = showEvents ? "events" : String(slot)
+
+    return all[key] === at ? all : { ...all, [key]: at }
+  }), [ showEvents ])
+  const handleTurn = useCallback((to: number) => {
+    setTurn(to)
+    play("card-swipe")
+  }, [ play ])
   const lastOpenedPackRef = useRef<PackPayload | null>(null)
   const [ returningFromOpen, setReturningFromOpen ] = useState(false)
   const [ run, setRun ] = useState<{ packs: EnrichedPulledCard[][], at: number, isOver: boolean } | null>(null)
@@ -384,10 +514,7 @@ export function PackShelf() {
               className={cn("flex h-12 flex-1 items-center justify-center gap-2 rounded-full border border-transparent text-[0.9375rem]/5 font-semibold text-stone-300", showEvents === value && "glass-island-thumb text-stone-50")}
               key={String(value)}
               type={"button"}
-              onClick={() => {
-                setShowEvents(value)
-                setAt(0)
-              }}
+              onClick={() => setShowEvents(value)}
             >
               {value ? <EventIcon event={packs.find((item) => item.event)?.event ?? "new_year"} size={24} /> : <EventIcon size={24} />}
               {value ? "Events" : "Packs"}
@@ -398,12 +525,15 @@ export function PackShelf() {
         {pack
           ? (
             <>
-              <ShelfHeader pack={pack} />
+              <ShelfHeader isSecret={secrets.includes(pack.id)} pack={pack} series={allSeries} onInfo={isWaiting ? ignore : () => setSeriesOpen(true)} onNext={() => handleTurn(turn + 1)} />
 
-              {/* A little above the middle of what is left. The room below keeps the packs at the sides clear of Echo Pick and Missions */}
-              <div className={"mb-7 mt-1 flex min-h-0 flex-1 flex-col before:flex-1 after:flex-2"} ref={measure}>
+              <div className={"relative mb-7 mt-1 min-h-0 flex-1"} ref={measure}>
                 <Dashes at={shown.indexOf(pack)} count={shown.length} />
-                {packWidth !== null && <PackFlow isPaused={isBusy} key={shown.map((item) => item.id).join()} packs={shown} width={packWidth} onChange={setAt} onSelect={(item) => handleInspect(item)} />}
+
+                {/* From the dashes down to the edge of the screen, so a series can come and go without making the page longer. The packs are a little above the middle of what is left. The room below keeps the ones at the sides clear of Echo Pick and Missions */}
+                <div className={cn("pointer-events-none absolute inset-x-0 bottom-[calc(-1.75rem-var(--under))] top-1 flex flex-col overflow-hidden pb-[calc(1.75rem+var(--under))] before:flex-1 after:flex-2", hasAbove ? "pt-14" : "pt-4", canSwipe && "[mask-image:linear-gradient(transparent,black_0.75rem)]")}>
+                  {packWidth !== null && <SeriesDeck hasAbove={hasAbove} isPaused={isBusy} key={String(showEvents)} rows={rows} turn={canSwipe ? turn : 0} width={packWidth} onChange={handlePlace} onSelect={isWaiting ? ignore : handleInspect} onTurn={handleTurn} />}
+                </div>
               </div>
             </>
           )
@@ -457,6 +587,7 @@ export function PackShelf() {
         onTapReveal={tapReveal}
       />
 
+      {series && <SeriesPanel isDaily={!!pack?.isDaily} open={seriesOpen} openIds={packs.filter((item) => item.series === series).map((item) => item.id)} poolId={packs.find((item) => item.series === series)?.pool_id ?? null} series={series} onOpenChange={setSeriesOpen} />}
       <PackInfoPanel loading={infoLoading} open={infoOpen} pack={infoPack} onOpenChange={setInfoOpen} />
     </>
   )

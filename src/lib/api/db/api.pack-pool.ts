@@ -14,6 +14,8 @@ export type RotationType = "none" | "daily" | "weekly" | "monthly"
 export type RotationOrderMode = "auto" | "manual" | "random"
 
 export interface PackPoolPackItem {
+  /** Whether players have been told that it is open. */
+  is_announced?:  boolean
   id:             string
   code:           string
   name:           string
