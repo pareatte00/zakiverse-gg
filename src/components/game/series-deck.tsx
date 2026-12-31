@@ -1,8 +1,8 @@
 import { PackFlow } from "@/components/game/pack-flow"
-import { SeriesTile } from "@/components/game/series-tile"
 import type { PackArt } from "@/lib/api/db/api.pack"
 import { cn } from "@/lib/utils"
 import { animate, motion, type MotionValue, type PanInfo, useMotionValue, useReducedMotion, useTransform } from "framer-motion"
+import { ChevronDown, ChevronUp } from "lucide-react"
 import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 /** A swipe this far, or this fast, goes to another series. */
@@ -164,17 +164,10 @@ function DeckRowView<T extends PackArt>({ row, slot, pos, step, state, width, is
         <button aria-label={`Show Series ${row.series}`} className={"pointer-events-auto absolute inset-y-0 left-1/2 -translate-x-1/2"} inert={state !== "waiting"} style={{ width }} type={"button"} onClick={() => onTurn(slot)} />
       )}
 
-      {row.series && [ { opacity: upper, className: "top-6" }, { opacity: lower, className: "bottom-6" } ].map(({ opacity, className }) => (
-        <motion.span aria-hidden className={cn("absolute left-1/2 flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-black/75 pl-1.5 pr-3 text-[0.8125rem]/4.5 font-semibold text-stone-50", className)} key={className} style={{ x: "-50%", scale: 1 / WAIT_SCALE, opacity }}>
-          <span className={"flex size-5.5 items-center justify-center"}>
-            <span className={"scale-60"}>
-              <SeriesTile series={row.series ?? ""} />
-            </span>
-          </span>
-          Series
-
-          {" "}
-          {row.series}
+      {/* Only the way to go. A name here would read as the one of the series in the middle */}
+      {row.series && [ { opacity: upper, className: "top-6", Icon: ChevronDown }, { opacity: lower, className: "bottom-6", Icon: ChevronUp } ].map(({ opacity, className, Icon }) => (
+        <motion.span aria-hidden className={cn("absolute left-1/2 flex size-8 items-center justify-center rounded-full bg-black/75 text-stone-50", className)} key={className} style={{ x: "-50%", scale: 1 / WAIT_SCALE, opacity }}>
+          <Icon size={20} strokeWidth={2.75} />
         </motion.span>
       ))}
     </motion.div>

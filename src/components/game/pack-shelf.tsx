@@ -143,7 +143,11 @@ function ShelfHeader({ pack, series, isSecret, onNext, onInfo }: ShelfHeaderProp
 
       <div className={"min-w-0 flex-1"}>
         <h2 className={"truncate text-[1.0625rem]/5.5 font-semibold text-stone-50"}>{isSecret ? "Today's packs" : pack.name}</h2>
-        <p className={"text-[0.8125rem]/4.5 font-medium text-stone-300"}>{plan(pack)}</p>
+
+        <p className={"text-[0.8125rem]/4.5 font-medium text-stone-300 truncate"}>
+          {letter && series.length > 1 && <span className={"font-semibold text-stone-50"}>{`Series ${letter} · `}</span>}
+          {plan(pack)}
+        </p>
       </div>
 
       {pack.endsAt && <TimeLeft endsAt={pack.endsAt} event={pack.event} />}
