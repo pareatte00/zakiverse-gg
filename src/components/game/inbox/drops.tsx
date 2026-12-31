@@ -54,8 +54,9 @@ export const inHand = (index: number, total: number) => {
 }
 
 const PACK_WIDTH = 128
+
 /** A pack that is not given away yet. */
-const Secret = () => <span aria-hidden className={"flex aspect-[1/1.92] w-full items-center justify-center rounded-2xl border-2 border-dashed border-violet-300/60 bg-[#241b3d] text-5xl font-bold text-violet-200"}>?</span>
+export const Secret = ({ isBlank = false }: { isBlank?: boolean }) => <span aria-hidden className={"flex aspect-[1/1.92] w-full items-center justify-center rounded-2xl border-2 border-dashed border-violet-300/60 bg-[#241b3d] text-5xl font-bold text-violet-200"}>{!isBlank && "?"}</span>
 
 /** New packs in the inbox: they come up from below and open like a hand of cards. isSecret: the intro shows which ones. */
 export function DropBanner({ packs, isSecret, onSee }: { packs: PackArt[], isSecret: boolean, onSee: () => void }) {

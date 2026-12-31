@@ -13,6 +13,7 @@ import { type CardEvent, EVENTS } from "@/components/game/event-effect"
 import { SeriesDeck } from "@/components/game/series-deck"
 import { SeriesPanel } from "@/components/game/series-panel"
 import { SeriesTile, seriesOf } from "@/components/game/series-tile"
+import { onShowSeries, withoutNewSeries } from "@/lib/series-met"
 import { useInbox } from "@/components/provider/InboxProvider"
 import { useChallenges } from "@/components/provider/ChallengeProvider"
 import type { PackPayload } from "@/lib/api/db/api.pack"
@@ -328,6 +329,14 @@ export function PackShelf() {
   }, [ next, isIntroDue, isBusy ])
 
   const allSeries = useMemo(() => [ ...new Set(packs.filter((pack) => !pack.event).map((pack) => pack.series)) ], [ packs ])
+
+  useEffect(() => onShowSeries((letter) => {
+    if (!allSeries.includes(letter)) return
+
+    setShowEvents(false)
+    setTurn(allSeries.indexOf(letter))
+  }), [ allSeries ])
+
   const series = allSeries.length > 0 ? allSeries[(turn % allSeries.length + allSeries.length) % allSeries.length] : null
   const shown = useMemo(() => packs.filter((pack) => !!pack.event === showEvents && (showEvents || pack.series === series)), [ packs, series, showEvents ])
   const canSwipe = !showEvents && allSeries.length > 1
@@ -358,7 +367,7 @@ export function PackShelf() {
 
   // The intro has shown these already.
   useEffect(() => {
-    if (introPacks) turnOver(introPacks.map((item) => item.id))
+    if (introPacks) turnOver(withoutNewSeries(introPacks).map((item) => item.id))
   }, [ introPacks, turnOver ])
 
   const rows = useMemo(() => (canSwipe ? allSeries : [ showEvents ? null : series ]).map((letter) => ({

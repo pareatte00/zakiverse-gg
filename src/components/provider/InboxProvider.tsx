@@ -13,6 +13,7 @@ import { inboxClaim, inboxFindAll, type InboxMessagePayload, inboxRead } from "@
 import type { PackPayload } from "@/lib/api/db/api.pack"
 import { Private } from "@/lib/const/const.url"
 import { useMayInterrupt } from "@/lib/hook/use-quiet"
+import { meetSeries, newSeriesOf, showSeries } from "@/lib/series-met"
 import { useRefresh } from "@/lib/hook/use-refresh"
 import { echoHit } from "@/lib/echo"
 import { canClaim, isGift, newPacksOf } from "@/lib/inbox"
@@ -254,12 +255,17 @@ export function InboxProvider({ children }: { children: ReactNode }) {
 
     if (ids.length > 0) read(ids)
 
+    if (intro) meetSeries(newSeriesOf(intro.packs))
+
     setIntro(null)
   }
 
   /** Watching the intro to its end leads to the packs, skipping it back to where it came from. */
   function endIntro() {
+    const dropped = intro?.isAuto ? newSeriesOf(intro.packs).at(-1) : null
+
     closeIntro()
+    if (dropped) showSeries(dropped)
     if (!isHome) router.push(Private.Home)
     else document.querySelector("section[aria-label=Packs]")?.scrollIntoView({ behavior: "smooth", block: "center" })
   }

@@ -3,9 +3,11 @@
 import { EventIcon } from "@/components/game/event-icon"
 import { EventStage } from "@/components/game/inbox/event-stage"
 import { DropTitle, Glow, inHand, SPRING, Still } from "@/components/game/inbox/drops"
+import { SeriesDrop } from "@/components/game/inbox/series-drop"
 import { ClaimButton } from "@/components/game/claim-button"
 import { SeriesTile, seriesOf } from "@/components/game/series-tile"
 import type { PackPayload } from "@/lib/api/db/api.pack"
+import { newSeriesOf } from "@/lib/series-met"
 import { useQuiet } from "@/lib/hook/use-quiet"
 import { cn } from "@/lib/utils"
 import { AnimatePresence, motion, MotionConfig } from "framer-motion"
@@ -110,11 +112,14 @@ export function PackIntro({ packs: all, isInstant = false, onClose, onSkip }: Pa
   const [ parts ] = useState(() => partsOf(all))
   const [ part, setPart ] = useState(0)
   const [ step, setStep ] = useState(-1)
+  /** The series that come for the first time. Their packs are not shown, Home does that. */
+  const [ newSeries ] = useState(() => isInstant ? newSeriesOf(all) : [])
   const packs = parts[part]
-  const total = packs.length
   const following = parts[part + 1]
   const followingLetter = following && letterOf(following[0])
   const letter = letterOf(packs[0])
+  const isDrop = letter !== null && newSeries.includes(letter)
+  const total = isDrop ? 1 : packs.length
   const stage = useMemo(() => measure(total), [ total ])
   // One pack has nothing to gather afterwards.
   const isDone = step >= total || (total === 1 && step === 0)
@@ -169,7 +174,7 @@ export function PackIntro({ packs: all, isInstant = false, onClose, onSkip }: Pa
         }}
       >
         <AnimatePresence>
-          <Glow key={behind.id} pack={behind} />
+          {!isDrop && <Glow key={behind.id} pack={behind} />}
         </AnimatePresence>
 
         <AnimatePresence>
@@ -180,32 +185,36 @@ export function PackIntro({ packs: all, isInstant = false, onClose, onSkip }: Pa
           )}
         </AnimatePresence>
 
-        <motion.div
-          animate={{ opacity: isDone || event || letter ? 1 : 0, y: isDone || event || letter ? 0 : -24 }}
-          className={"absolute inset-x-0 top-[calc(5dvh+var(--safe-top))]"}
-          initial={{ opacity: 0, y: -24 }}
-          key={`title-${part}`}
-          transition={SPRING}
-        >
-          {event && (
-            <span className={"mb-1 flex justify-center"}>
-              <EventIcon event={event} size={56} />
-            </span>
-          )}
+        {isDrop && step >= 0 && <SeriesDrop key={`drop-${part}`} series={letter} />}
 
-          {letter
-            ? (
-              <span className={"flex items-center justify-center gap-3"}>
-                <SeriesTile className={"h-12 w-12 rounded-2xl text-3xl"} series={letter} />
-
-                <span>
-                  <span className={"block text-2xl font-bold text-stone-50"}>{`Series ${letter}`}</span>
-                  <span className={"block text-[0.9375rem]/5 font-semibold text-amber-300"}>{`${total} new ${total > 1 ? "packs" : "pack"}`}</span>
-                </span>
+        {!isDrop && (
+          <motion.div
+            animate={{ opacity: isDone || event || letter ? 1 : 0, y: isDone || event || letter ? 0 : -24 }}
+            className={"absolute inset-x-0 top-[calc(5dvh+var(--safe-top))]"}
+            initial={{ opacity: 0, y: -24 }}
+            key={`title-${part}`}
+            transition={SPRING}
+          >
+            {event && (
+              <span className={"mb-1 flex justify-center"}>
+                <EventIcon event={event} size={56} />
               </span>
-            )
-            : <DropTitle className={"text-4xl"} count={total} isEvent={!!event} />}
-        </motion.div>
+            )}
+
+            {letter
+              ? (
+                <span className={"flex items-center justify-center gap-3"}>
+                  <SeriesTile className={"h-12 w-12 rounded-2xl text-3xl"} series={letter} />
+
+                  <span>
+                    <span className={"block text-2xl font-bold text-stone-50"}>{`Series ${letter}`}</span>
+                    <span className={"block text-[0.9375rem]/5 font-semibold text-amber-300"}>{`${total} new ${total > 1 ? "packs" : "pack"}`}</span>
+                  </span>
+                </span>
+              )
+              : <DropTitle className={"text-4xl"} count={total} isEvent={!!event} />}
+          </motion.div>
+        )}
 
         <AnimatePresence>
           <motion.div
@@ -214,7 +223,7 @@ export function PackIntro({ packs: all, isInstant = false, onClose, onSkip }: Pa
             key={part}
             transition={{ duration: 0.3, ease: "easeIn" }}
           >
-            {packs.map((pack, i) => (
+            {!isDrop && packs.map((pack, i) => (
               <motion.div
                 animate={placeOf(i, step, total, stage, !!event)}
                 className={"absolute origin-center"}
@@ -241,7 +250,7 @@ export function PackIntro({ packs: all, isInstant = false, onClose, onSkip }: Pa
                       e.stopPropagation()
                       next()
                     }}
-                  >{following ? `Next: ${followingLetter ? `Series ${followingLetter}` : "New packs"}` : total > 1 ? "See packs" : "See pack"}
+                  >{following ? `Next: ${followingLetter ? `Series ${followingLetter}` : "New packs"}` : isDrop ? "Take a look" : total > 1 ? "See packs" : "See pack"}
                   </ClaimButton>
 
                   {following && <SkipButton onSkip={() => onSkip(isEarly)}>Skip all</SkipButton>}
@@ -250,7 +259,7 @@ export function PackIntro({ packs: all, isInstant = false, onClose, onSkip }: Pa
               : (
                 <motion.div animate={{ opacity: step < 0 ? 0 : 1 }} className={"space-y-3"} exit={{ opacity: 0 }} initial={{ opacity: 0 }} key={`steps-${part}`} transition={{ duration: 0.15 }}>
                   <p aria-live={"polite"} className={"text-center"}>
-                    <span className={"line-clamp-2 text-lg font-semibold leading-tight text-stone-50"}>{shown.name}</span>
+                    <span className={"line-clamp-2 text-lg font-semibold leading-tight text-stone-50"}>{!isDrop && shown.name}</span>
                     <span className={"block text-[0.8125rem]/4.5 tabular-nums text-stone-300"}>{`${Math.max(step, 0) + 1} of ${total}`}</span>
                   </p>
 
